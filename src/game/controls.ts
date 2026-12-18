@@ -1,4 +1,5 @@
 import { IN } from '../sim/input';
+import { readTouch } from './touch';
 
 /**
  * Comandi "grezzi" di un giocatore, in termini di schermo (sinistra/destra/su/giù).
@@ -81,7 +82,8 @@ function merge(a: RawControls, b: RawControls): RawControls {
 
 export function readControls(player: 0 | 1): RawControls {
   const pads = (navigator.getGamepads?.() ?? []).filter((g): g is Gamepad => !!g);
-  return merge(fromKeyboard(KEYMAPS[player]), fromGamepad(pads[player] ?? null));
+  const c = merge(fromKeyboard(KEYMAPS[player]), fromGamepad(pads[player] ?? null));
+  return player === 0 ? merge(c, readTouch()) : c;
 }
 
 /** Informazioni sulla camera che servono per tradurre lo schermo in direzioni relative. */
@@ -109,13 +111,14 @@ export function toSimInput(c: RawControls, sf: ScreenFrame): number {
 }
 
 /** Manichino per allenarsi da soli: il giocatore 2 fa sempre la stessa cosa. */
-export type DummyMode = 'umano' | 'fermo' | 'guardia alta' | 'guardia bassa';
-export const DUMMY_MODES: DummyMode[] = ['umano', 'fermo', 'guardia alta', 'guardia bassa'];
+export type DummyMode = 'CPU' | 'umano' | 'fermo' | 'guardia alta' | 'guardia bassa';
+export const DUMMY_MODES: DummyMode[] = ['CPU', 'umano', 'fermo', 'guardia alta', 'guardia bassa'];
 
 export function dummyInput(mode: DummyMode, sf: ScreenFrame): number | null {
   const flip = sf.flipDepth ? IN.FLIP_DEPTH : 0;
   switch (mode) {
     case 'umano':
+    case 'CPU':
       return null;
     case 'fermo':
       return flip;

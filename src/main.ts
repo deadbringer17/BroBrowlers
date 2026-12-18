@@ -1,6 +1,9 @@
 import './style.css';
 import { DUMMY_MODES, dummyInput, installKeyboard, readControls, toSimInput, type DummyMode } from './game/controls';
+import { Cpu } from './game/cpu';
 import { Hud } from './game/hud';
+import { installTouch } from './game/touch';
+import { IN } from './sim/input';
 import { Renderer } from './game/render';
 import { FPS } from './sim/constants';
 import { createGame } from './sim/state';
@@ -15,26 +18,37 @@ const hud = new Hud(document.getElementById('hud')!);
 
 let paused = false;
 let stepOnce = false;
-let dummy: DummyMode = 'umano';
+/** Di default P2 è la CPU: si può giocare subito da soli. T (o il tasto in alto) cambia modalità. */
+let dummy: DummyMode = 'CPU';
+let cpu = new Cpu();
 /** Tutti gli input della partita: è già un replay. */
 let replay: Array<[number, number]> = [];
 
-installKeyboard((code) => {
-  if (code === 'KeyH') renderer.showBoxes = !renderer.showBoxes;
-  if (code === 'KeyP') paused = !paused;
-  if (code === 'KeyN') stepOnce = true;
-  if (code === 'KeyT') dummy = DUMMY_MODES[(DUMMY_MODES.indexOf(dummy) + 1) % DUMMY_MODES.length];
-  if (code === 'KeyR') {
+const actions: Record<string, () => void> = {
+  hitbox: () => (renderer.showBoxes = !renderer.showBoxes),
+  pause: () => (paused = !paused),
+  step: () => (stepOnce = true),
+  p2: () => (dummy = DUMMY_MODES[(DUMMY_MODES.indexOf(dummy) + 1) % DUMMY_MODES.length]),
+  reset: () => {
     game = createGame();
+    cpu = new Cpu();
     replay = [];
-  }
-});
+  },
+};
+const KEY_ACTIONS: Record<string, string> = { KeyH: 'hitbox', KeyP: 'pause', KeyN: 'step', KeyT: 'p2', KeyR: 'reset' };
+installKeyboard((code) => actions[KEY_ACTIONS[code]]?.());
+hud.onAction((name) => actions[name]?.());
+installTouch(document.getElementById('touch')!, () => renderer.resize());
 
 /** Un frame di simulazione a 60 Hz esatti, indipendente dal refresh dello schermo. */
 function tick(): void {
   const frames = renderer.screenFrames(game);
   const p1 = toSimInput(readControls(0), frames[0]);
-  const p2 = dummyInput(dummy, frames[1]) ?? toSimInput(readControls(1), frames[1]);
+  const flip2 = frames[1].flipDepth ? IN.FLIP_DEPTH : 0;
+  const p2 =
+    dummy === 'CPU'
+      ? cpu.next(game, 1) | flip2
+      : (dummyInput(dummy, frames[1]) ?? toSimInput(readControls(1), frames[1]));
   const inputs: [number, number] = [p1, p2];
   replay.push(inputs);
   const events = step(game, inputs);

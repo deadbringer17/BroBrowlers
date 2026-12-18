@@ -12,6 +12,7 @@ export class Hud {
   private log: HTMLElement;
   private banner: HTMLElement;
   private lines: string[] = [];
+  private root: HTMLElement;
 
   constructor(root: HTMLElement) {
     root.innerHTML = `
@@ -20,6 +21,13 @@ export class Hud {
         <div class="bar right"><div class="fill" id="hp1"></div><span>P2</span></div>
       </div>
       <div class="banner" id="banner"></div>
+      <div class="toolbar">
+        <button data-a="p2" id="p2btn">P2: CPU</button>
+        <button data-a="hitbox">Hitbox</button>
+        <button data-a="pause" id="pausebtn">Pausa</button>
+        <button data-a="step" id="stepbtn">+1 frame</button>
+        <button data-a="reset">Reset</button>
+      </div>
       <pre class="panel debug" id="debug"></pre>
       <pre class="panel log" id="log"></pre>
       <div class="panel help">
@@ -27,13 +35,21 @@ export class Hud {
         <b>P2</b> frecce · Num4 / Num5 / Num1 / Num2 · oppure gamepad<br>
         Avanti/indietro = verso/lontano dall'avversario · su/giù tap = sidestep · giù tenuto = accovacciata<br>
         Parare: tieni indietro (in piedi para alti e medi, giù+indietro para i bassi)<br>
-        <b>H</b> hitbox · <b>T</b> manichino P2 · <b>P</b> pausa · <b>N</b> frame successivo · <b>R</b> reset
+        <b>H</b> hitbox · <b>T</b> P2 (CPU, umano, manichino) · <b>P</b> pausa · <b>N</b> frame successivo · <b>R</b> reset
       </div>
       <pre class="panel framedata">${frameDataTable()}</pre>`;
     this.hp = [root.querySelector('#hp0')!, root.querySelector('#hp1')!];
     this.debug = root.querySelector('#debug')!;
     this.log = root.querySelector('#log')!;
     this.banner = root.querySelector('#banner')!;
+    this.root = root;
+  }
+
+  /** I tasti della barra in alto (utili soprattutto da telefono). */
+  onAction(cb: (name: string) => void): void {
+    for (const b of this.root.querySelectorAll<HTMLElement>('.toolbar button')) {
+      b.addEventListener('click', () => cb(b.dataset.a!));
+    }
   }
 
   onEvents(events: HitEvent[]): void {
@@ -49,8 +65,10 @@ export class Hud {
   update(s: GameState, paused: boolean, dummy: DummyMode): void {
     for (let i = 0; i < 2; i++) this.hp[i].style.width = `${(s.fighters[i].hp / MAX_HP) * 100}%`;
     this.banner.textContent = s.koTimer > 0 ? 'K.O.' : paused ? 'PAUSA' : '';
-    this.debug.textContent =
-      `frame ${s.frame}   manichino P2: ${dummy}\n` + s.fighters.map((f, i) => describe(f, i)).join('\n');
+    this.root.querySelector('#p2btn')!.textContent = `P2: ${dummy}`;
+    this.root.querySelector('#pausebtn')!.textContent = paused ? 'Riprendi' : 'Pausa';
+    this.root.querySelector<HTMLElement>('#stepbtn')!.hidden = !paused;
+    this.debug.textContent = `frame ${s.frame}\n` + s.fighters.map((f, i) => describe(f, i)).join('\n');
   }
 }
 
