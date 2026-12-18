@@ -30,6 +30,9 @@ interface Particle {
 }
 
 const loader = new GLTFLoader();
+const RING_GEO = new THREE.RingGeometry(0.6, 1, 24);
+const TMP = new THREE.Vector3();
+const SPARK_GEO = new THREE.SphereGeometry(1, 6, 4);
 const modelCache = new Map<string, Promise<THREE.Group | null>>();
 /** Alcuni hosting non servono .glb: con VITE_MODEL_EXT=json si usano copie glTF in JSON (scripts/glb-to-json.ts). */
 const MODEL_EXT = (import.meta.env.VITE_MODEL_EXT as string | undefined) ?? 'glb';
@@ -61,8 +64,10 @@ export class Renderer {
   showBoxes = false;
 
   constructor(container: HTMLElement) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Sui telefoni (schermo touch) si risparmia GPU: meno pixel e ombre più leggere.
+    const mobile = matchMedia('(pointer: coarse)').matches;
+    this.renderer = new THREE.WebGLRenderer({ antialias: !mobile || window.devicePixelRatio < 2, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -75,7 +80,8 @@ export class Renderer {
     const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
     sun.position.set(-8, 16, 12);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    const shadowSize = mobile ? 1024 : 2048;
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
     const sc = sun.shadow.camera;
     sc.left = -12;
     sc.right = 12;
@@ -207,7 +213,7 @@ export class Renderer {
   }
 
   private spawn(pos: THREE.Vector3, vel: THREE.Vector3, color: number, size: number, life: number, grow: number, ring = false): void {
-    const geo = ring ? new THREE.RingGeometry(0.6, 1, 24) : new THREE.SphereGeometry(1, 6, 4);
+    const geo = ring ? RING_GEO : SPARK_GEO; // geometrie condivise: niente allocazioni per ogni scintilla
     const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide }));
     mesh.position.copy(pos);
     mesh.scale.setScalar(size);
@@ -227,12 +233,15 @@ export class Renderer {
       p.mesh.scale.addScalar(p.grow);
       (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, p.life / p.max);
     }
-    for (const p of this.particles.filter((x) => x.life <= 0)) {
-      this.scene.remove(p.mesh);
-      p.mesh.geometry.dispose();
-      (p.mesh.material as THREE.Material).dispose();
+    let n = 0;
+    for (const p of this.particles) {
+      if (p.life > 0) this.particles[n++] = p;
+      else {
+        this.scene.remove(p.mesh);
+        (p.mesh.material as THREE.Material).dispose(); // la geometria è condivisa: resta
+      }
     }
-    this.particles = this.particles.filter((x) => x.life > 0);
+    this.particles.length = n;
   }
 
   render(s: GameState): void {
@@ -303,8 +312,8 @@ export class Renderer {
     const needH = Math.max(maxY - minY, (maxX - minX) / this.camera.aspect, 5.5);
     const dist = THREE.MathUtils.clamp(needH / 2 / Math.tan(vfov / 2), 11, 42);
     const k = 1 - Math.pow(0.02, dt);
-    this.camLook.lerp(new THREE.Vector3(cx, cy, 0), k);
-    this.camPos.lerp(new THREE.Vector3(cx * 0.9, cy + dist * 0.12, dist), k);
+    this.camLook.lerp(TMP.set(cx, cy, 0), k);
+    this.camPos.lerp(TMP.set(cx * 0.9, cy + dist * 0.12, dist), k);
     const sx = (Math.random() - 0.5) * this.shake;
     const sy = (Math.random() - 0.5) * this.shake;
     this.camera.position.set(this.camPos.x + sx, this.camPos.y + sy, this.camPos.z);

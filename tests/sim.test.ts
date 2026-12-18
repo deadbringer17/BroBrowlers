@@ -169,4 +169,37 @@ describe('simulazione a piattaforme', () => {
     expect(ev[0]?.moveId).toBe('dair');
     expect(d.ly).toBeLessThan(0);
   });
+  it('chi cammina oltre il bordo cade di lato, senza finire sotto lo stage', () => {
+    for (const side of [1, -1]) {
+      const s = createGame();
+      const f = s.fighters[0];
+      s.fighters[1].x = -side * 2000;
+      f.x = side > 0 ? MAIN.right - 100 : MAIN.left + 100;
+      let prevY = 0;
+      for (let i = 0; i < 40; i++) {
+        step(s, [side > 0 ? IN.RIGHT : IN.LEFT, 0]);
+        expect(prevY - f.y).toBeLessThanOrEqual(200); // nessun salto verso il basso
+        prevY = f.y;
+      }
+      expect(f.grounded).toBe(false);
+      expect(side * f.x).toBeGreaterThan(MAIN.right + 280);
+    }
+  });
+
+  it('si atterra sul bordo anche con il centro appena fuori (punta dei piedi)', () => {
+    const s = createGame();
+    const f = s.fighters[0];
+    Object.assign(f, { x: MAIN.right + 200, y: 600, grounded: false, action: 'air' });
+    run(s, 40);
+    expect(f.grounded).toBe(true);
+    expect(f.y).toBe(MAIN.top);
+  });
+
+  it('chi sale da sotto il bordo viene respinto di lato, non attraverso lo stage', () => {
+    const s = createGame();
+    const f = s.fighters[0];
+    Object.assign(f, { x: MAIN.right + 400, y: -1200, grounded: false, action: 'air', vy: 60 });
+    run(s, 10, () => IN.LEFT);
+    expect(f.x).toBeGreaterThanOrEqual(MAIN.right + 280);
+  });
 });

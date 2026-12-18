@@ -52,7 +52,9 @@ export class Cpu {
     // 1. Recupero: fuori dalla piattaforma principale si torna verso il centro.
     const offstage = f.x < MAIN.left - HALF_WIDTH || f.x > MAIN.right + HALF_WIDTH || f.y < MAIN.top;
     if (offstage && !f.grounded) {
-      const dir = toward(0);
+      // Sotto lo stage si va prima verso il bordo più vicino (salire dritti = sbattere contro il fondo).
+      const under = f.y < MAIN.top && f.x + HALF_WIDTH > MAIN.left && f.x - HALF_WIDTH < MAIN.right;
+      const dir = under ? (f.x > 0 ? IN.RIGHT : IN.LEFT) : toward(0);
       this.planFrames = 0;
       if (f.action === 'air' && f.vy < 0) {
         if (f.jumpsLeft > 0 && !(f.prevInput & IN.JUMP)) return dir | IN.JUMP;
@@ -121,6 +123,11 @@ export class Cpu {
       }
       this.hold(dir, 4 + Math.floor(this.rnd() * 6));
       return dir;
+    }
+    // Avversario sotto, su un'altra piattaforma: si scende attraverso quella morbida.
+    if (f.grounded && f.y > MAIN.top && dy < -1000 && f.action === 'idle' && this.rnd() < 0.1) {
+      this.hold(0, 2);
+      return IN.DOWN;
     }
     if (this.rnd() < 0.02) {
       this.hold(dx > 0 ? IN.LEFT : IN.RIGHT, 8);

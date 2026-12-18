@@ -47,6 +47,7 @@ function quitToTitle(): void {
   running = false;
   paused = false;
   document.body.classList.remove('playing');
+  attractMode(); // dietro al titolo riparte la partita dimostrativa
 }
 
 function openPause(): void {
@@ -70,6 +71,10 @@ installKeyboard((code) => {
   if (code === 'KeyH') renderer.showBoxes = !renderer.showBoxes;
 });
 hud.onPause(openPause);
+// Telefono: se si cambia app o arriva una chiamata la partita va in pausa da sola.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && running && !paused) openPause();
+});
 installTouch(document.getElementById('touch')!, () => renderer.resize());
 installAudioUnlock();
 
@@ -115,13 +120,15 @@ function loop(now: number): void {
 }
 
 // Dietro al titolo gira già una partita tra due CPU: si vede subito il gioco.
+let demoId = 0;
 function attractMode(): void {
+  const id = ++demoId;
   const a = new Cpu(11, 2);
   const b = new Cpu(29, 2);
   game = createGame(2);
   renderer.setFighters([ROSTER[0], ROSTER[1 % ROSTER.length]]);
   const demo = () => {
-    if (running) return;
+    if (running || id !== demoId) return;
     renderer.onEvents(step(game, [a.next(game, 0), b.next(game, 1)]));
     if (game.winner >= 0 && game.resetTimer === 1) game = createGame(2);
     setTimeout(demo, STEP_MS);
