@@ -1,28 +1,33 @@
+import { HALF_WIDTH } from '../sim/constants';
 import { IN } from '../sim/input';
 import { MOVES, phaseAt } from '../sim/moves';
+import { MAIN } from '../sim/stage';
 import type { GameState } from '../sim/state';
 
+export type CpuLevel = 1 | 2 | 3;
+
 /**
- * Avversario CPU molto semplice, per provare il gioco da soli (anche da telefono).
- * Non fa parte della simulazione: produce input come farebbe un giocatore,
- * quindi la partita resta deterministica dato il suo flusso di input (che finisce nel replay).
+ * Avversario CPU per il picchiaduro a piattaforme. Non fa parte della simulazione:
+ * produce input come un giocatore (riproducibili dato il seme), quindi la partita resta deterministica.
  */
 export class Cpu {
   private seed: number;
   private plan = 0;
   private planFrames = 0;
-  private cooldown = 30;
-  /** Ultimo frame in cui ha reagito a un attacco avversario: non reagisce due volte allo stesso. */
+  private cooldown = 40;
   private reactedTo = -1;
-  /** Pulsante da premere subito dopo un sidestep (contrattacco), 0 = nessuno. */
-  private afterTap = 0;
+  private readonly aggro: number;
+  private readonly defense: number;
+  private readonly reactDelay: number;
 
-  constructor(seed = 0x9e3779b9) {
+  constructor(seed = 0x9e3779b9, level: CpuLevel = 2) {
     this.seed = seed >>> 0 || 1;
+    this.aggro = [0, 0.3, 0.55, 0.85][level];
+    this.defense = [0, 0.15, 0.35, 0.6][level];
+    this.reactDelay = [0, 12, 7, 3][level];
   }
 
   private rnd(): number {
-    // xorshift32: numeri pseudo-casuali riproducibili
     let x = this.seed;
     x ^= x << 13;
     x ^= x >>> 17;
@@ -36,68 +41,90 @@ export class Cpu {
     this.planFrames = frames;
   }
 
-  /** Input relativo (senza FLIP_DEPTH, lo aggiunge il chiamante) per il lottatore `me`. */
-  next(s: GameState, me: 0 | 1): number {
+  next(s: GameState, me: number): number {
     const f = s.fighters[me];
     const o = s.fighters[1 - me];
     if (this.cooldown > 0) this.cooldown--;
+    if (f.action === 'dead' || s.winner >= 0) return 0;
 
-    const dist = Math.hypot(o.x - f.x, o.z - f.z);
-    const actionable = f.state === 'idle' || f.state === 'crouch';
+    const toward = (x: number) => (x > f.x ? IN.RIGHT : IN.LEFT);
 
-    // Reazione a un attacco in arrivo: para (leggendo alto/basso, a volte sbagliando) o fa sidestep.
-    if (o.state === 'attack' && o.moveId && phaseAt(MOVES[o.moveId], o.t) === 'startup' && dist < 1400) {
-      const attackId = s.frame - o.t; // frame d'inizio dell'attacco
-      if (attackId !== this.reactedTo && o.t >= 4) {
-        this.reactedTo = attackId;
-        const r = this.rnd();
-        const m = MOVES[o.moveId];
-        if (r < 0.45) {
-          const readsLow = this.rnd() < 0.6 ? m.level === 'low' : this.rnd() < 0.5;
-          this.hold(readsLow ? IN.BACK | IN.DOWN : IN.BACK, m.startup + m.active + 4);
-        } else if (r < 0.6) {
-          this.hold(IN.UP, 1);
-          this.afterTap = this.rnd() < 0.5 ? IN.P2 : 0;
-        }
-        // altrimenti: non reagisce (e probabilmente prende il colpo)
+    // 1. Recupero: fuori dalla piattaforma principale si torna verso il centro.
+    const offstage = f.x < MAIN.left - HALF_WIDTH || f.x > MAIN.right + HALF_WIDTH || f.y < MAIN.top;
+    if (offstage && !f.grounded) {
+      const dir = toward(0);
+      this.planFrames = 0;
+      if (f.action === 'air' && f.vy < 0) {
+        if (f.jumpsLeft > 0 && !(f.prevInput & IN.JUMP)) return dir | IN.JUMP;
+        if (!f.upSpecialUsed && f.jumpsLeft === 0 && f.y < 1500 && !(f.prevInput & IN.SPECIAL)) return dir | IN.UP | IN.SPECIAL;
       }
+      return dir;
     }
 
+    // Tiene un piano per qualche frame (sembra meno robotico).
     if (this.planFrames > 0) {
       this.planFrames--;
       return this.plan;
     }
-    if (this.afterTap) {
-      // contrattacco dopo il sidestep
-      const b = this.afterTap;
-      this.afterTap = 0;
-      this.hold(0, 10);
-      return b;
-    }
-    if (!actionable) return f.state === 'blockstun' ? IN.BACK : 0;
 
-    if (dist > 1150) {
-      // Avvicinati, ogni tanto con un passo laterale.
-      if (this.rnd() < 0.01) {
-        this.hold(0, 2);
-        return this.rnd() < 0.5 ? IN.UP : IN.DOWN;
+    const dx = o.x - f.x;
+    const dy = o.y - f.y;
+    const adx = Math.abs(dx);
+
+    // 2. Difesa: un attacco in arrivo, vicino → scudo o capriola.
+    if (o.action === 'attack' && o.move && f.grounded && adx < 1500 && (f.action === 'idle' || f.action === 'crouch')) {
+      const m = MOVES[o.move];
+      const attackId = s.frame - o.t;
+      if (phaseAt(m, o.t) === 'startup' && o.t >= Math.min(this.reactDelay, m.startup - 1) && attackId !== this.reactedTo) {
+        this.reactedTo = attackId;
+        const r = this.rnd();
+        if (r < this.defense) {
+          this.hold(IN.SHIELD, m.startup + m.active + 2);
+          return IN.SHIELD;
+        }
+        if (r < this.defense * 1.3) {
+          this.hold(0, 20);
+          return IN.SHIELD | (dx > 0 ? IN.LEFT : IN.RIGHT);
+        }
       }
-      this.hold(IN.FWD, 6 + Math.floor(this.rnd() * 10));
-      return IN.FWD;
     }
+    const actionable = f.action === 'idle' || f.action === 'crouch' || f.action === 'air';
+    if (!actionable) return f.action === 'shield' ? IN.SHIELD : 0;
 
-    if (this.cooldown === 0) {
-      this.cooldown = 18 + Math.floor(this.rnd() * 40);
+    // 3. Attacco quando è a tiro.
+    if (this.cooldown === 0 && adx < 1100 && Math.abs(dy) < 1400 && this.rnd() < this.aggro) {
+      this.cooldown = 18 + Math.floor(this.rnd() * 30);
+      const face = toward(o.x);
+      this.hold(0, 3);
+      if (!f.grounded) {
+        const facing = (dx > 0) === (f.dir > 0);
+        const dir = dy > 700 ? IN.UP : dy < -700 ? IN.DOWN : facing ? face : face === IN.LEFT ? IN.RIGHT : IN.LEFT;
+        return dir | IN.ATTACK;
+      }
+      if (dy > 900) return IN.UP | IN.ATTACK;
       const r = this.rnd();
-      const btn = r < 0.35 ? IN.P1 : r < 0.6 ? IN.P2 : r < 0.8 ? IN.K1 : IN.K2;
-      this.hold(0, 2); // rilascia dopo la pressione, così il tasto risulta "premuto" una volta
-      return btn;
+      if (r < 0.3) return IN.ATTACK;
+      if (r < 0.65) return face | IN.ATTACK;
+      if (r < 0.8) return IN.DOWN | IN.ATTACK;
+      this.hold(face, 10); // salto verso l'avversario, l'aereo arriva dopo
+      return face | IN.JUMP;
     }
 
-    const r = this.rnd();
-    if (r < 0.03) this.hold(IN.BACK, 8 + Math.floor(this.rnd() * 12));
-    else if (r < 0.05) this.hold(IN.BACK | IN.DOWN, 12);
+    // 4. Avvicinamento, senza buttarsi giù dal bordo.
+    if (adx > 800) {
+      const dir = toward(o.x);
+      const edgeAhead = (dir === IN.LEFT && f.x < MAIN.left + 600) || (dir === IN.RIGHT && f.x > MAIN.right - 600);
+      if (edgeAhead && f.grounded) return 0;
+      if (dy > 1200 && f.grounded && this.rnd() < 0.06) {
+        this.hold(dir, 6);
+        return dir | IN.JUMP;
+      }
+      this.hold(dir, 4 + Math.floor(this.rnd() * 6));
+      return dir;
+    }
+    if (this.rnd() < 0.02) {
+      this.hold(dx > 0 ? IN.LEFT : IN.RIGHT, 8);
+    }
     return 0;
   }
-
 }

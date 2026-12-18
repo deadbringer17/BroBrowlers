@@ -1,4 +1,4 @@
-import type { HitEvent } from '../sim/step';
+import type { GameEvent } from '../sim/step';
 
 /**
  * Suoni d'impatto sintetizzati con Web Audio: nessun file audio, solo rumore filtrato + un "thump" grave.
@@ -29,14 +29,42 @@ export function installAudioUnlock(): void {
   for (const ev of ['pointerdown', 'keydown', 'touchstart'] as const) window.addEventListener(ev, unlock, { passive: true });
 }
 
-export function playHits(events: HitEvent[]): void {
+export function playEvents(events: GameEvent[]): void {
   if (!ctx || !noise || !master || ctx.state !== 'running') return;
-  for (const e of events) (e.kind === 'hit' ? hit : block)(ctx, noise, master, e);
+  for (const e of events) (e.kind === 'hit' ? hit : e.kind === 'ko' ? ko : block)(ctx, noise, master, e);
 }
 
-function hit(ac: AudioContext, buf: AudioBuffer, out: AudioNode, e: HitEvent): void {
+function ko(ac: AudioContext, buf: AudioBuffer, out: AudioNode): void {
+  // Esplosione: rumore filtrato lungo + rimbombo grave.
   const t = ac.currentTime;
-  const weight = Math.min(1, e.hitstop / 14); // 0 = jab, 1 = calcio pesante
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(3000, t);
+  lp.frequency.exponentialRampToValueAtTime(200, t + 1.2);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(1, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 1.3);
+  src.connect(lp).connect(g).connect(out);
+  src.start(t);
+  src.stop(t + 1.35);
+  const k = ac.createOscillator();
+  k.type = 'sine';
+  k.frequency.setValueAtTime(110, t);
+  k.frequency.exponentialRampToValueAtTime(28, t + 1);
+  const kg = ac.createGain();
+  kg.gain.setValueAtTime(0.9, t);
+  kg.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+  k.connect(kg).connect(out);
+  k.start(t);
+  k.stop(t + 1.15);
+}
+
+function hit(ac: AudioContext, buf: AudioBuffer, out: AudioNode, e: GameEvent): void {
+  const t = ac.currentTime;
+  const weight = Math.min(1, e.knockback / 200); // più forte il lancio, più pieno il suono
   const dur = 0.08 + weight * 0.14;
 
   // Schiocco: rumore filtrato passa-banda, più grave per i colpi pesanti.
@@ -65,22 +93,10 @@ function hit(ac: AudioContext, buf: AudioBuffer, out: AudioNode, e: HitEvent): v
   osc.start(t);
   osc.stop(t + dur * 1.5);
 
-  if (e.ko) {
-    // KO: un colpo di riverbero grave in più.
-    const k = ac.createOscillator();
-    k.type = 'triangle';
-    k.frequency.setValueAtTime(90, t + 0.05);
-    k.frequency.exponentialRampToValueAtTime(30, t + 0.8);
-    const kg = ac.createGain();
-    kg.gain.setValueAtTime(0.5, t + 0.05);
-    kg.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
-    k.connect(kg).connect(out);
-    k.start(t + 0.05);
-    k.stop(t + 0.85);
-  }
+
 }
 
-function block(ac: AudioContext, buf: AudioBuffer, out: AudioNode, _e: HitEvent): void {
+function block(ac: AudioContext, buf: AudioBuffer, out: AudioNode): void {
   // Parata: click secco e acuto, corto, senza botta grave.
   const t = ac.currentTime;
   const src = ac.createBufferSource();

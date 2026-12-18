@@ -1,115 +1,159 @@
 import * as THREE from 'three';
-import { ARENA_HALF, CROUCH_HEIGHT, DIR_ONE, HURT_RADIUS, STAND_HEIGHT } from '../sim/constants';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HALF_WIDTH, SHIELD_MAX } from '../sim/constants';
 import { MOVES, phaseAt } from '../sim/moves';
+import { BLAST, MAIN, PLATFORMS } from '../sim/stage';
 import type { Fighter, GameState } from '../sim/state';
-import { hitboxCenter, hurtHeight, type HitEvent } from '../sim/step';
-import type { ScreenFrame } from './controls';
+import { hitboxCenter, hurtHeight, isIntangible, type GameEvent } from '../sim/step';
+import type { CharacterDef } from './characters';
 import { Mannequin } from './mannequin';
 
 const MM = 0.001; // la sim lavora in millimetri, Three.js in metri
 
-const COLORS = {
-  body: [0xd9774f, 0x4f86d9], // P1 arancione, P2 blu
-  hitFlash: 0xffffff,
-  blockFlash: 0x6fb7ff,
-  hurt: 0x3ddc84,
-  hurtLow: 0xffd23f,
-  hitActive: 0xff3b3b,
-  hitStartup: 0x777777,
-};
-
 interface FighterView {
-  root: THREE.Group;
-  body: Mannequin;
-  hurt: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>;
-  hit: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
-  flash: number; // frame di flash rimanenti
+  def: CharacterDef;
+  man: Mannequin;
+  shield: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
+  hurt: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  hit: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
+  marker: THREE.Mesh;
+  flash: number;
   flashColor: number;
 }
 
-interface Spark {
-  mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+interface Particle {
+  mesh: THREE.Mesh;
+  vel: THREE.Vector3;
   life: number;
   max: number;
+  grow: number;
+}
+
+const loader = new GLTFLoader();
+const modelCache = new Map<string, Promise<THREE.Group | null>>();
+function loadModel(url: string): Promise<THREE.Group | null> {
+  if (!modelCache.has(url)) {
+    modelCache.set(
+      url,
+      loader.loadAsync(url).then(
+        (g) => g.scene,
+        () => null, // se il file manca il gioco resta giocabile con la grafica di riserva
+      ),
+    );
+  }
+  return modelCache.get(url)!;
 }
 
 export class Renderer {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-  private views: [FighterView, FighterView];
-  private sparks: Spark[] = [];
+  private camera = new THREE.PerspectiveCamera(32, 1, 0.5, 400);
+  private views: FighterView[] = [];
+  private particles: Particle[] = [];
   private shake = 0;
-  /** Direzione (sul pavimento) da cui guarda la camera, mantenuta continua tra un frame e l'altro. */
-  private camDir = new THREE.Vector2(0, 1);
-  private camTarget = new THREE.Vector3();
-  showBoxes = true;
+  private camPos = new THREE.Vector3(0, 3, 22);
+  private camLook = new THREE.Vector3(0, 1.5, 0);
+  private stageFallback = new THREE.Group();
+  private lastRender = performance.now();
+  showBoxes = false;
 
   constructor(container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(this.renderer.domElement);
 
-    this.scene.background = new THREE.Color(0x1b1d22);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x303038, 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-    sun.position.set(3, 8, 5);
+    this.scene.background = skyTexture();
+    this.scene.fog = new THREE.Fog(0xa9c6e8, 60, 220);
+    this.scene.add(new THREE.HemisphereLight(0xdbe9ff, 0x5a4a3a, 1.3));
+    const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
+    sun.position.set(-8, 16, 12);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const sc = sun.shadow.camera;
+    sc.left = -12;
+    sc.right = 12;
+    sc.top = 10;
+    sc.bottom = -6;
+    sc.near = 1;
+    sc.far = 60;
+    sun.shadow.bias = -0.0005;
     this.scene.add(sun);
+    const rim = new THREE.DirectionalLight(0x9fc4ff, 0.8);
+    rim.position.set(6, 5, -10);
+    this.scene.add(rim);
 
-    const size = ARENA_HALF * 2 * MM;
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(size, size),
-      new THREE.MeshStandardMaterial({ color: 0x2a2d34, roughness: 1 }),
-    );
-    floor.rotation.x = -Math.PI / 2;
-    this.scene.add(floor);
-    const grid = new THREE.GridHelper(size, size, 0x454a55, 0x353943);
-    grid.position.y = 0.001;
-    this.scene.add(grid);
-    this.addWalls(size);
+    this.buildFallbackStage();
+    void loadModel('models/stage.glb').then((g) => {
+      if (!g) return;
+      g.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          m.receiveShadow = true;
+          m.castShadow = !/^bg_|^sky_|^cloud/i.test(m.name);
+        }
+      });
+      this.scene.add(g);
+      this.stageFallback.visible = false;
+    });
 
-    this.views = [this.makeFighter(0), this.makeFighter(1)];
     window.addEventListener('resize', () => this.resize());
     this.resize();
   }
 
-  private addWalls(size: number): void {
-    const mat = new THREE.MeshStandardMaterial({ color: 0x3a3f4b, transparent: true, opacity: 0.35 });
-    const h = 1.2;
-    for (const [x, z, ry] of [
-      [0, -size / 2, 0],
-      [0, size / 2, 0],
-      [-size / 2, 0, Math.PI / 2],
-      [size / 2, 0, Math.PI / 2],
-    ]) {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(size, h, 0.05), mat);
-      wall.position.set(x, h / 2, z);
-      wall.rotation.y = ry;
-      this.scene.add(wall);
+  /** Piattaforme semplici, visibili finché il modello Blender dello stage non è caricato. */
+  private buildFallbackStage(): void {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x6b7d5a });
+    const w = (MAIN.right - MAIN.left) * MM;
+    const h = (MAIN.top - MAIN.bottom) * MM;
+    const main = new THREE.Mesh(new THREE.BoxGeometry(w, h, 3), mat);
+    main.position.set(0, -h / 2, 0);
+    main.receiveShadow = true;
+    this.stageFallback.add(main);
+    for (const p of PLATFORMS) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry((p.right - p.left) * MM, 0.15, 2), mat);
+      m.position.set(((p.left + p.right) / 2) * MM, p.y * MM - 0.075, 0);
+      m.receiveShadow = true;
+      this.stageFallback.add(m);
     }
+    this.scene.add(this.stageFallback);
   }
 
-  private makeFighter(i: 0 | 1): FighterView {
-    const root = new THREE.Group();
-    const r = HURT_RADIUS * MM;
-    const body = new Mannequin(COLORS.body[i]);
-    root.add(body.group);
+  /** Prepara i lottatori della partita (si chiama a ogni nuova partita). */
+  setFighters(defs: CharacterDef[]): void {
+    for (const v of this.views) {
+      this.scene.remove(v.man.group, v.shield, v.hurt, v.hit, v.marker);
+    }
+    this.views = defs.map((def) => this.makeView(def));
+  }
 
-    const hurt = new THREE.Mesh(
-      new THREE.CylinderGeometry(r, r, 1, 16, 1, true),
-      new THREE.MeshBasicMaterial({ color: COLORS.hurt, wireframe: true, transparent: true, opacity: 0.35 }),
-    );
-    root.add(hurt);
+  private makeView(def: CharacterDef): FighterView {
+    const man = new Mannequin(def.fallback);
+    this.scene.add(man.group);
+    void loadModel(def.model).then((g) => g && man.useModel(g.clone(true)));
 
-    const hit = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 16, 12),
-      new THREE.MeshBasicMaterial({ color: COLORS.hitActive, wireframe: true }),
+    const shield = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 24, 16),
+      new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 0.6, transparent: true, opacity: 0.35, depthWrite: false }),
     );
+    shield.visible = false;
+    this.scene.add(shield);
+
+    const hurt = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x3ddc84, transparent: true, opacity: 0.25, depthWrite: false }));
+    hurt.visible = false;
+    this.scene.add(hurt);
+    const hit = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.55, depthWrite: false }));
     hit.visible = false;
-    this.scene.add(hit); // in coordinate di mondo
+    this.scene.add(hit);
 
-    this.scene.add(root);
-    return { root, body, hurt, hit, flash: 0, flashColor: COLORS.hitFlash };
+    // Freccia colorata sopra la testa: si capisce subito chi è chi.
+    const marker = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 3), new THREE.MeshBasicMaterial({ color: def.color }));
+    marker.rotation.x = Math.PI;
+    this.scene.add(marker);
+    return { def, man, shield, hurt, hit, marker, flash: 0, flashColor: 0xffffff };
   }
 
   resize(): void {
@@ -120,128 +164,164 @@ export class Renderer {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Chiamato a ogni frame di simulazione con gli eventi di colpo. */
-  onEvents(events: HitEvent[]): void {
+  /** Chiamato a ogni frame di simulazione con gli eventi. */
+  onEvents(events: GameEvent[]): void {
     for (const e of events) {
+      const at = new THREE.Vector3(e.x * MM, e.y * MM, 0.3);
+      if (e.kind === 'ko') {
+        const v = this.views[e.defender];
+        this.shake = Math.max(this.shake, 0.6);
+        // Colonna di luce che parte dal punto di uscita verso il centro dell'arena.
+        const clamped = new THREE.Vector3(
+          THREE.MathUtils.clamp(e.x, BLAST.left, BLAST.right) * MM * 0.92,
+          THREE.MathUtils.clamp(e.y, BLAST.bottom, BLAST.top) * MM * 0.92,
+          0.5,
+        );
+        for (let i = 0; i < 40; i++) {
+          const dir = new THREE.Vector3(-clamped.x, -clamped.y, 0).normalize().multiplyScalar(0.35 + Math.random() * 0.5);
+          dir.x += (Math.random() - 0.5) * 0.25;
+          dir.y += (Math.random() - 0.5) * 0.25;
+          this.spawn(clamped, dir, v?.def.color ?? 0xffffff, 0.35, 40, 0.02);
+        }
+        continue;
+      }
       const v = this.views[e.defender];
-      v.flash = Math.max(3, e.hitstop);
-      v.flashColor = e.kind === 'hit' ? COLORS.hitFlash : COLORS.blockFlash;
-      this.shake = Math.max(this.shake, e.kind === 'hit' ? e.hitstop * 0.008 : e.hitstop * 0.003);
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(1, 12, 8),
-        new THREE.MeshBasicMaterial({
-          color: e.kind === 'hit' ? 0xffe08a : 0x9fd3ff,
-          transparent: true,
-          opacity: 0.9,
-        }),
-      );
-      mesh.position.set(e.x * MM, e.y * MM, e.z * MM);
-      this.scene.add(mesh);
-      const max = 6 + Math.floor(e.hitstop / 2);
-      this.sparks.push({ mesh, life: max, max });
+      if (!v) continue;
+      v.flash = Math.max(4, e.hitstop);
+      v.flashColor = e.kind === 'hit' ? 0xffffff : 0x9fd3ff;
+      const power = e.kind === 'hit' ? Math.min(1, e.knockback / 220) : 0.2;
+      this.shake = Math.max(this.shake, 0.04 + power * 0.25);
+      const color = e.kind === 'hit' ? (power > 0.6 ? 0xff5533 : 0xffd24a) : 0x9fd3ff;
+      // Anello d'urto + scintille.
+      this.spawn(at, new THREE.Vector3(), color, 0.25, 8 + e.hitstop, 0.12, true);
+      const n = e.kind === 'hit' ? 8 + Math.round(power * 14) : 5;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 0.06 + Math.random() * 0.12 * (1 + power);
+        this.spawn(at, new THREE.Vector3(Math.cos(a) * sp, Math.sin(a) * sp, 0), color, 0.06, 14 + Math.random() * 10, -0.002);
+      }
     }
   }
 
-  /** Avanza gli effetti puramente visivi di un frame (60 Hz, come la sim). */
+  private spawn(pos: THREE.Vector3, vel: THREE.Vector3, color: number, size: number, life: number, grow: number, ring = false): void {
+    const geo = ring ? new THREE.RingGeometry(0.6, 1, 24) : new THREE.SphereGeometry(1, 6, 4);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide }));
+    mesh.position.copy(pos);
+    mesh.scale.setScalar(size);
+    this.scene.add(mesh);
+    this.particles.push({ mesh, vel, life, max: life, grow });
+  }
+
+  /** Avanza gli effetti visivi di un frame (60 Hz, come la sim). */
   tickEffects(): void {
     for (const v of this.views) if (v.flash > 0) v.flash--;
-    this.shake *= 0.82;
-    if (this.shake < 0.001) this.shake = 0;
-    for (const s of this.sparks) {
-      s.life--;
-      const k = 1 - s.life / s.max;
-      s.mesh.scale.setScalar(0.05 + k * 0.3);
-      s.mesh.material.opacity = 0.9 * (1 - k);
+    this.shake *= 0.85;
+    if (this.shake < 0.002) this.shake = 0;
+    for (const p of this.particles) {
+      p.life--;
+      p.mesh.position.add(p.vel);
+      p.vel.multiplyScalar(0.93);
+      p.mesh.scale.addScalar(p.grow);
+      (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, p.life / p.max);
     }
-    for (const s of this.sparks.filter((x) => x.life <= 0)) {
-      this.scene.remove(s.mesh);
-      s.mesh.geometry.dispose();
-      s.mesh.material.dispose();
+    for (const p of this.particles.filter((x) => x.life <= 0)) {
+      this.scene.remove(p.mesh);
+      p.mesh.geometry.dispose();
+      (p.mesh.material as THREE.Material).dispose();
     }
-    this.sparks = this.sparks.filter((x) => x.life > 0);
+    this.particles = this.particles.filter((x) => x.life > 0);
   }
-
-  /** Sinistra/destra dello schermo e verso dello "sfondo" per ogni lottatore. */
-  screenFrames(s: GameState): [ScreenFrame, ScreenFrame] {
-    const [a, b] = s.fighters;
-    const midX = (a.x + b.x) / 2;
-    const midZ = (a.z + b.z) / 2;
-    // La camera guarda lungo -camDir: la destra dello schermo è (camDir.y, -camDir.x).
-    const rightX = this.camDir.y;
-    const rightZ = -this.camDir.x;
-    return s.fighters.map((f: Fighter) => {
-      const onLeft = (f.x - midX) * rightX + (f.z - midZ) * rightZ < 0;
-      // Sinistra del lottatore nella sim è (fz, -fx); lo sfondo è -camDir.
-      const leftDotBg = f.fz * -this.camDir.x + -f.fx * -this.camDir.y;
-      return { onLeft, flipDepth: leftDotBg < 0 };
-    }) as [ScreenFrame, ScreenFrame];
-  }
-
-  private lastRender = performance.now();
 
   render(s: GameState): void {
     const now = performance.now();
     const dt = Math.min(0.1, (now - this.lastRender) / 1000);
     this.lastRender = now;
-    for (let i = 0; i < 2; i++) this.drawFighter(this.views[i], s.fighters[i], dt);
-    this.updateCamera(s);
+    s.fighters.forEach((f, i) => this.views[i] && this.drawFighter(this.views[i], f, dt));
+    this.updateCamera(s, dt);
     this.renderer.render(this.scene, this.camera);
   }
 
   private drawFighter(v: FighterView, f: Fighter, dt: number): void {
-    const fx = f.fx / DIR_ONE;
-    const fz = f.fz / DIR_ONE;
-    v.root.position.set(f.x * MM, 0, f.z * MM);
-    v.root.rotation.y = Math.atan2(fx, fz); // solo grafica: la sim non usa trigonometria
+    v.man.group.position.set(f.x * MM, f.y * MM, 0);
+    v.man.update(f, dt);
+    v.man.setFlash(v.flash > 0 ? v.flashColor : null);
+    const blink = isIntangible(f) && f.action !== 'dead' && Math.floor(performance.now() / 60) % 2 === 0;
+    v.man.setOpacity(blink ? 0.45 : 1);
 
-    const height = hurtHeight(f) * MM;
-    v.body.update(f, dt);
+    v.marker.visible = f.action !== 'dead';
+    v.marker.position.set(f.x * MM, f.y * MM + 2.25 + Math.sin(performance.now() * 0.005) * 0.05, 0);
 
-    const mat = v.body.material;
-    if (v.flash > 0) mat.emissive.setHex(v.flashColor), (mat.emissiveIntensity = 0.9);
-    else mat.emissive.setHex(0x000000);
+    const shielding = f.action === 'shield' || f.action === 'shieldStun';
+    v.shield.visible = shielding;
+    if (shielding) {
+      const k = 0.45 + 0.65 * (f.shield / SHIELD_MAX);
+      v.shield.scale.setScalar(k);
+      v.shield.position.set(f.x * MM, f.y * MM + 0.85, 0);
+    }
 
-    v.hurt.visible = this.showBoxes;
-    v.hurt.scale.set(1, height, 1);
-    v.hurt.position.y = height / 2;
-    v.hurt.material.color.setHex(height < STAND_HEIGHT * MM ? COLORS.hurtLow : COLORS.hurt);
-
+    v.hurt.visible = this.showBoxes && f.action !== 'dead';
+    if (v.hurt.visible) {
+      const h = hurtHeight(f) * MM;
+      v.hurt.scale.set(HALF_WIDTH * 2 * MM, h, 1);
+      v.hurt.position.set(f.x * MM, f.y * MM + h / 2, 0.9);
+      v.hurt.material.color.setHex(isIntangible(f) ? 0x5ab0ff : 0x3ddc84);
+    }
     v.hit.visible = false;
-    if (this.showBoxes && f.state === 'attack' && f.moveId) {
-      const m = MOVES[f.moveId];
+    if (this.showBoxes && f.action === 'attack' && f.move) {
+      const m = MOVES[f.move];
       const phase = phaseAt(m, f.t);
       if (phase !== 'recovery') {
         const c = hitboxCenter(f, m);
         v.hit.visible = true;
-        v.hit.position.set(c.x * MM, c.y * MM, c.z * MM);
+        v.hit.position.set(c.x * MM, c.y * MM, 1);
         v.hit.scale.setScalar(c.r * MM);
-        v.hit.material.color.setHex(phase === 'active' && !f.hasHit ? COLORS.hitActive : COLORS.hitStartup);
+        v.hit.material.color.setHex(phase === 'active' ? 0xff3b3b : 0x888888);
       }
     }
   }
 
-  private updateCamera(s: GameState): void {
-    const [a, b] = s.fighters;
-    const ax = a.x * MM, az = a.z * MM, bx = b.x * MM, bz = b.z * MM;
-    const lx = bx - ax;
-    const lz = bz - az;
-    const dist = Math.hypot(lx, lz);
-    if (dist > 1e-6) {
-      // Perpendicolare alla linea tra i due, dal lato già usato (niente salti di camera).
-      const n = new THREE.Vector2(-lz / dist, lx / dist);
-      if (n.dot(this.camDir) < 0) n.negate();
-      this.camDir.lerp(n, 0.15).normalize();
+  /** Inquadra tutti i lottatori in gioco, con un minimo di zoom e senza uscire troppo dall'arena. */
+  private updateCamera(s: GameState, dt: number): void {
+    const alive = s.fighters.filter((f) => f.action !== 'dead');
+    let minX = -3, maxX = 3, minY = 0, maxY = 2.5;
+    if (alive.length) {
+      minX = Math.min(...alive.map((f) => f.x * MM)) - 1.6;
+      maxX = Math.max(...alive.map((f) => f.x * MM)) + 1.6;
+      minY = Math.min(0, Math.min(...alive.map((f) => f.y * MM)) - 1);
+      maxY = Math.max(...alive.map((f) => f.y * MM)) + 2.6;
     }
-    const back = Math.max(4.8, dist * 0.8 + 3.6);
-    const target = new THREE.Vector3((ax + bx) / 2, CROUCH_HEIGHT * MM * 0.8, (az + bz) / 2);
-    this.camTarget.lerp(target, 0.2);
+    // Non si guarda troppo oltre le zone di esplosione.
+    minX = Math.max(minX, BLAST.left * MM * 0.8);
+    maxX = Math.min(maxX, BLAST.right * MM * 0.8);
+    maxY = Math.min(maxY, BLAST.top * MM * 0.8);
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const vfov = THREE.MathUtils.degToRad(this.camera.fov);
+    const needH = Math.max(maxY - minY, (maxX - minX) / this.camera.aspect, 5.5);
+    const dist = THREE.MathUtils.clamp(needH / 2 / Math.tan(vfov / 2), 11, 42);
+    const k = 1 - Math.pow(0.02, dt);
+    this.camLook.lerp(new THREE.Vector3(cx, cy, 0), k);
+    this.camPos.lerp(new THREE.Vector3(cx * 0.9, cy + dist * 0.12, dist), k);
     const sx = (Math.random() - 0.5) * this.shake;
     const sy = (Math.random() - 0.5) * this.shake;
-    this.camera.position.set(
-      this.camTarget.x + this.camDir.x * back + sx,
-      1.9 + sy,
-      this.camTarget.z + this.camDir.y * back,
-    );
-    this.camera.lookAt(this.camTarget);
+    this.camera.position.set(this.camPos.x + sx, this.camPos.y + sy, this.camPos.z);
+    this.camera.lookAt(this.camLook.x + sx * 0.5, this.camLook.y + sy * 0.5, this.camLook.z);
   }
+}
+
+/** Cielo a gradiente disegnato su una texture (niente immagini esterne). */
+function skyTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 2;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#3a6fc4');
+  grad.addColorStop(0.55, '#8fb9ea');
+  grad.addColorStop(1, '#f6d7b0');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 2, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }

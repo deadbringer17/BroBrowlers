@@ -1,26 +1,19 @@
 /**
  * Input di un giocatore per UN frame di simulazione: una bitmask di interi.
- * Le direzioni sono RELATIVE al lottatore (avanti = verso l'avversario),
- * così la simulazione non sa nulla della camera e un replay è solo una lista di numeri.
+ * Vista laterale: le direzioni sono quelle dello schermo. Un replay è una lista di questi numeri.
  */
 export const IN = {
-  FWD: 1 << 0,
-  BACK: 1 << 1,
-  /** Tap = sidestep verso lo sfondo. (Tenuto: salto, non ancora in Fase 0.) */
+  LEFT: 1 << 0,
+  RIGHT: 1 << 1,
   UP: 1 << 2,
-  /** Tap = sidestep verso la camera, tenuto = accovacciata. */
   DOWN: 1 << 3,
-  P1: 1 << 4,
-  P2: 1 << 5,
-  K1: 1 << 6,
-  K2: 1 << 7,
-  /**
-   * "Sfondo" è alla destra del lottatore invece che alla sinistra.
-   * Lo decide il livello di input guardando la camera, così la sim resta pura.
-   */
-  FLIP_DEPTH: 1 << 8,
+  ATTACK: 1 << 4,
+  SPECIAL: 1 << 5,
+  JUMP: 1 << 6,
+  SHIELD: 1 << 7,
 } as const;
 
-export const ATTACK_BUTTONS = [IN.P1, IN.P2, IN.K1, IN.K2] as const;
+/** Pulsanti che si "bufferizzano" (premuti mentre non puoi agire, eseguiti appena puoi). */
+export const BUFFERED = [IN.ATTACK, IN.SPECIAL, IN.JUMP, IN.SHIELD] as const;
 
 export type FrameInput = number;

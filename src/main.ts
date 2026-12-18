@@ -1,63 +1,99 @@
 import './style.css';
-import { DUMMY_MODES, dummyInput, installKeyboard, readControls, toSimInput, type DummyMode } from './game/controls';
-import { installAudioUnlock, playHits } from './game/audio';
+import { installAudioUnlock, playEvents } from './game/audio';
+import { ROSTER } from './game/characters';
+import { installKeyboard, readControls, toSimInput } from './game/controls';
 import { Cpu } from './game/cpu';
 import { Hud } from './game/hud';
-import { installTouch } from './game/touch';
-import { IN } from './sim/input';
+import { Menu, type MatchSetup } from './game/menu';
 import { Renderer } from './game/render';
+import { installTouch } from './game/touch';
 import { FPS } from './sim/constants';
-import { createGame } from './sim/state';
+import { createGame, type GameState } from './sim/state';
 import { step } from './sim/step';
 
 const STEP_MS = 1000 / FPS;
-const MAX_STEPS_PER_FRAME = 8; // se il tab resta indietro non proviamo a recuperare all'infinito
+const MAX_STEPS_PER_FRAME = 8;
+/** Dopo l'ultimo KO si lascia vedere l'esplosione prima della schermata dei risultati. */
+const RESULTS_DELAY = 90;
 
-let game = createGame();
 const renderer = new Renderer(document.getElementById('app')!);
 const hud = new Hud(document.getElementById('hud')!);
+const menu = new Menu(document.getElementById('menu')!, startMatch);
 
+let game: GameState = createGame();
+let setup: MatchSetup | null = null;
+let cpu: Cpu | null = null;
+let running = false;
 let paused = false;
-let stepOnce = false;
-/** Di default P2 è la CPU: si può giocare subito da soli. T (o il tasto in alto) cambia modalità. */
-let dummy: DummyMode = 'CPU';
-let cpu = new Cpu();
+let endTimer = 0;
 /** Tutti gli input della partita: è già un replay. */
-let replay: Array<[number, number]> = [];
+let replay: number[][] = [];
 
-const actions: Record<string, () => void> = {
-  hitbox: () => (renderer.showBoxes = !renderer.showBoxes),
-  pause: () => (paused = !paused),
-  step: () => (stepOnce = true),
-  p2: () => (dummy = DUMMY_MODES[(DUMMY_MODES.indexOf(dummy) + 1) % DUMMY_MODES.length]),
-  reset: () => {
-    game = createGame();
-    cpu = new Cpu();
-    replay = [];
-  },
-};
-const KEY_ACTIONS: Record<string, string> = { KeyH: 'hitbox', KeyP: 'pause', KeyN: 'step', KeyT: 'p2', KeyR: 'reset' };
-installKeyboard((code) => actions[KEY_ACTIONS[code]]?.());
-hud.onAction((name) => actions[name]?.());
+function startMatch(s: MatchSetup): void {
+  setup = s;
+  game = createGame(2);
+  cpu = s.versusCpu ? new Cpu((Date.now() & 0xffffff) | 1, s.cpuLevel) : null;
+  replay = [];
+  renderer.setFighters([s.p1, s.p2]);
+  hud.setFighters([s.p1, s.p2], ['P1', s.versusCpu ? 'CPU' : 'P2']);
+  document.body.classList.add('playing');
+  running = true;
+  paused = false;
+  endTimer = 0;
+  hud.show('VIA!', 50);
+}
+
+function quitToTitle(): void {
+  running = false;
+  paused = false;
+  document.body.classList.remove('playing');
+}
+
+function openPause(): void {
+  if (!running || endTimer > 0) return;
+  paused = true;
+  menu.pause({
+    resume: () => (paused = false),
+    restart: () => setup && startMatch(setup),
+    quit: quitToTitle,
+    boxes: () => (renderer.showBoxes = !renderer.showBoxes),
+  });
+}
+
+installKeyboard((code) => {
+  if (code === 'Escape' || code === 'KeyP') {
+    if (paused && menu.visible) {
+      menu.hide();
+      paused = false;
+    } else openPause();
+  }
+  if (code === 'KeyH') renderer.showBoxes = !renderer.showBoxes;
+});
+hud.onPause(openPause);
 installTouch(document.getElementById('touch')!, () => renderer.resize());
 installAudioUnlock();
 
 /** Un frame di simulazione a 60 Hz esatti, indipendente dal refresh dello schermo. */
 function tick(): void {
-  const frames = renderer.screenFrames(game);
-  const p1 = toSimInput(readControls(0), frames[0]);
-  const flip2 = frames[1].flipDepth ? IN.FLIP_DEPTH : 0;
-  const p2 =
-    dummy === 'CPU'
-      ? cpu.next(game, 1) | flip2
-      : (dummyInput(dummy, frames[1]) ?? toSimInput(readControls(1), frames[1]));
-  const inputs: [number, number] = [p1, p2];
+  const p1 = toSimInput(readControls(0));
+  const p2 = cpu ? cpu.next(game, 1) : toSimInput(readControls(1));
+  const inputs = [p1, p2];
   replay.push(inputs);
   const events = step(game, inputs);
   renderer.onEvents(events);
-  playHits(events);
+  playEvents(events);
+  for (const e of events) if (e.kind === 'ko') hud.show(game.fighters[e.defender].stocks > 0 ? 'K.O.!' : 'GAME!', 70);
   renderer.tickEffects();
-  hud.onEvents(events);
+  hud.tick();
+
+  if (game.winner >= 0 && endTimer === 0) endTimer = RESULTS_DELAY;
+  if (endTimer > 0 && --endTimer === 0 && setup) {
+    running = false;
+    const w = game.winner;
+    const winnerDef = w === 0 ? setup.p1 : w === 1 ? setup.p2 : null;
+    const label = w === 0 ? 'P1' : w === 1 ? (setup.versusCpu ? 'la CPU' : 'P2') : '';
+    menu.results(winnerDef, label ? `Ha vinto ${label}` : '', { rematch: () => setup && startMatch(setup), quit: quitToTitle });
+  }
 }
 
 let last = performance.now();
@@ -69,18 +105,33 @@ function loop(now: number): void {
   while (acc >= STEP_MS && steps < MAX_STEPS_PER_FRAME) {
     acc -= STEP_MS;
     steps++;
-    if (!paused) tick();
-    else if (stepOnce) {
-      tick();
-      stepOnce = false;
-    }
+    if (running && !paused) tick();
+    else renderer.tickEffects();
   }
   if (steps === MAX_STEPS_PER_FRAME) acc = 0;
   renderer.render(game);
-  hud.update(game, paused, dummy);
+  hud.update(game);
   requestAnimationFrame(loop);
 }
+
+// Dietro al titolo gira già una partita tra due CPU: si vede subito il gioco.
+function attractMode(): void {
+  const a = new Cpu(11, 2);
+  const b = new Cpu(29, 2);
+  game = createGame(2);
+  renderer.setFighters([ROSTER[0], ROSTER[1 % ROSTER.length]]);
+  const demo = () => {
+    if (running) return;
+    renderer.onEvents(step(game, [a.next(game, 0), b.next(game, 1)]));
+    if (game.winner >= 0 && game.resetTimer === 1) game = createGame(2);
+    setTimeout(demo, STEP_MS);
+  };
+  demo();
+}
+
+menu.title();
+attractMode();
 requestAnimationFrame(loop);
 
-// Per il debug da console: window.bro.replay, window.bro.game
-Object.assign(window, { bro: { get game() { return game; }, get replay() { return replay; } } });
+// Per il debug da console: window.bro.game, window.bro.replay
+Object.assign(window, { bro: { get game() { return game; }, get replay() { return replay; }, renderer } });

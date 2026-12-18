@@ -1,141 +1,172 @@
 import { describe, expect, it } from 'vitest';
+import { FULL_HOP, GRAVITY, STOCKS } from '../src/sim/constants';
 import { IN } from '../src/sim/input';
-import { MOVES, frameAdvantage, totalFrames } from '../src/sim/moves';
+import { MOVES, knockback } from '../src/sim/moves';
+import { MAIN, PLATFORMS } from '../src/sim/stage';
 import { createGame, hashState, type GameState } from '../src/sim/state';
-import { step, type HitEvent } from '../src/sim/step';
+import { step, type GameEvent } from '../src/sim/step';
 
-/** Porta i due lottatori a distanza ravvicinata (entrambi camminano avanti). */
-function closeIn(s: GameState): void {
-  for (let i = 0; i < 20; i++) step(s, [IN.FWD, IN.FWD]);
-  for (let i = 0; i < 5; i++) step(s, [0, 0]);
+function run(s: GameState, frames: number, p1: (i: number) => number = () => 0, p2: (i: number) => number = () => 0): GameEvent[] {
+  const ev: GameEvent[] = [];
+  for (let i = 0; i < frames; i++) ev.push(...step(s, [p1(i), p2(i)]));
+  return ev;
 }
 
-/** Preme un pulsante per un frame e poi lascia scorrere, raccogliendo gli eventi. */
-function press(s: GameState, p1: number, p2Hold = 0, frames = 60): { events: HitEvent[]; at: number[] } {
-  const events: HitEvent[] = [];
-  const at: number[] = [];
-  for (let i = 0; i < frames; i++) {
-    const ev = step(s, [i === 0 ? p1 : 0, p2Hold]);
-    for (const e of ev) {
-      events.push(e);
-      at.push(i + 1);
-    }
-  }
-  return { events, at };
+/** Mette i due lottatori vicini, a terra, uno di fronte all'altro. */
+function faceOff(dist = 700): GameState {
+  const s = createGame();
+  s.fighters[0].x = -dist / 2;
+  s.fighters[1].x = dist / 2;
+  run(s, 2);
+  return s;
 }
 
-describe('simulazione', () => {
-  it('è deterministica: stessi input, stesso stato', () => {
-    let seed = 12345;
+describe('simulazione a piattaforme', () => {
+  it('è deterministica e usa solo interi', () => {
+    let seed = 7;
     const rnd = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0);
-    const inputs: Array<[number, number]> = [];
-    for (let i = 0; i < 3000; i++) inputs.push([rnd() & 0x1ff, rnd() & 0x1ff]);
-
+    const inputs: number[][] = Array.from({ length: 4000 }, () => [rnd() & 0xff, rnd() & 0xff]);
     const a = createGame();
     const b = createGame();
-    for (const inp of inputs) step(a, inp);
-    for (const inp of inputs) step(b, inp);
+    for (const i of inputs) step(a, i);
+    for (const i of inputs) step(b, i);
     expect(hashState(a)).toBe(hashState(b));
-    // E nello stato ci sono solo interi.
-    for (const f of a.fighters) {
-      for (const v of [f.x, f.z, f.fx, f.fz, f.hp, f.vx, f.vz]) expect(Number.isInteger(v)).toBe(true);
+    for (const f of a.fighters) for (const v of [f.x, f.y, f.vx, f.vy, f.lx, f.ly, f.percent]) expect(Number.isInteger(v)).toBe(true);
+  });
+
+  it('due lottatori a terra non restano sovrapposti e la spinta non li butta giù', () => {
+    const s = faceOff(0);
+    run(s, 60);
+    expect(Math.abs(s.fighters[1].x - s.fighters[0].x)).toBeGreaterThanOrEqual(400);
+    const e = createGame();
+    e.fighters[0].x = MAIN.right - 10;
+    e.fighters[1].x = MAIN.right - 20;
+    run(e, 60);
+    for (const f of e.fighters) expect(f.x).toBeLessThanOrEqual(MAIN.right);
+    expect(e.fighters.every((f) => f.y === 0)).toBe(true);
+  });
+
+  it('il salto pieno arriva a circa 1,7 m e si riatterra', () => {
+    const s = createGame();
+    let maxY = 0;
+    for (let i = 0; i < 120; i++) {
+      step(s, [i < 10 ? IN.JUMP : 0, 0]);
+      maxY = Math.max(maxY, s.fighters[0].y);
     }
+    const expected = (FULL_HOP * FULL_HOP) / (2 * GRAVITY);
+    expect(maxY).toBeGreaterThan(expected * 0.9);
+    expect(maxY).toBeLessThan(expected * 1.1);
+    expect(s.fighters[0].grounded).toBe(true);
   });
 
-  it('il jab colpisce esattamente al suo frame di startup', () => {
+  it('il salto breve è più basso del salto pieno', () => {
     const s = createGame();
-    closeIn(s);
-    const { events, at } = press(s, IN.P1);
-    expect(events).toHaveLength(1);
-    expect(events[0].kind).toBe('hit');
-    expect(at[0]).toBe(MOVES.jab.startup);
-    expect(events[0].advantage).toBe(frameAdvantage(MOVES.jab, false));
-    expect(s.fighters[1].hp).toBe(1000 - MOVES.jab.damage);
+    let maxY = 0;
+    for (let i = 0; i < 100; i++) {
+      step(s, [i === 0 ? IN.JUMP : 0, 0]);
+      maxY = Math.max(maxY, s.fighters[0].y);
+    }
+    expect(maxY).toBeLessThan(1000);
   });
 
-  it("l'hitstop congela entrambi i lottatori", () => {
+  it('doppio salto: uno solo in aria', () => {
     const s = createGame();
-    closeIn(s);
-    for (let i = 0; i < MOVES.jab.startup; i++) step(s, [i === 0 ? IN.P1 : 0, 0]);
+    const jumps = [0, 30, 40, 50];
+    run(s, 25, (i) => (jumps.includes(i) ? IN.JUMP : 0));
+    const before = s.fighters[0].jumpsLeft;
+    run(s, 30, (i) => (i === 5 || i === 15 ? IN.JUMP : 0));
+    expect(before).toBe(1);
+    expect(s.fighters[0].jumpsLeft).toBe(0);
+  });
+
+  it('si atterra sulle piattaforme e si scende tenendo giù', () => {
+    const s = createGame();
+    const p = PLATFORMS[0];
+    s.fighters[0].x = (p.left + p.right) / 2;
+    s.fighters[0].y = p.y + 500;
+    s.fighters[0].grounded = false;
+    s.fighters[0].action = 'air';
+    run(s, 60);
+    expect(s.fighters[0].y).toBe(p.y);
+    expect(s.fighters[0].grounded).toBe(true);
+    run(s, 40, (i) => (i < 2 ? IN.DOWN : 0));
+    expect(s.fighters[0].y).toBe(MAIN.top);
+  });
+
+  it('un colpo aumenta la percentuale, e più percentuale = lancio più lungo', () => {
+    const fly = (startPercent: number) => {
+      const s = faceOff();
+      s.fighters[1].percent = startPercent;
+      const ev = run(s, 4 + 1, (i) => (i === 0 ? IN.ATTACK | IN.RIGHT : 0));
+      run(s, 60);
+      return { ev, s, x: s.fighters[1].x };
+    };
+    const low = fly(0);
+    expect(low.ev.some((e) => e.kind === 'hit')).toBe(false); // il calcio avanti ha 9 frame di startup
+    const a = faceOff();
+    const ev = run(a, 15, (i) => (i === 0 ? IN.ATTACK | IN.RIGHT : 0));
+    const hit = ev.find((e) => e.kind === 'hit')!;
+    expect(hit.moveId).toBe('ftilt');
+    expect(a.fighters[1].percent).toBe(MOVES.ftilt.damage);
+    expect(knockback(MOVES.ftilt, 120)).toBeGreaterThan(knockback(MOVES.ftilt, 10));
+
+    const far = (pct: number) => {
+      const s = faceOff();
+      s.fighters[1].percent = pct;
+      run(s, 15, (i) => (i === 0 ? IN.ATTACK | IN.RIGHT : 0));
+      run(s, 40);
+      return s.fighters[1].x;
+    };
+    expect(far(100)).toBeGreaterThan(far(0) + 1000);
+  });
+
+  it('fuori dallo schermo si perde una vita e si rientra a 0%', () => {
+    const s = createGame();
+    const f = s.fighters[1];
+    f.percent = 80;
+    f.x = 20000;
+    const ev = run(s, 1);
+    expect(ev.some((e) => e.kind === 'ko' && e.defender === 1)).toBe(true);
+    expect(f.stocks).toBe(STOCKS - 1);
+    run(s, 70);
+    expect(f.action).not.toBe('dead');
+    expect(f.percent).toBe(0);
+  });
+
+  it('chi perde tutte le vite perde la partita', () => {
+    const s = createGame();
+    s.fighters[1].stocks = 1;
+    s.fighters[1].x = -30000;
+    run(s, 1);
+    expect(s.winner).toBe(0);
+  });
+
+  it('lo scudo blocca il colpo: niente percentuale', () => {
+    const s = faceOff();
+    const ev = run(s, 20, (i) => (i === 4 ? IN.ATTACK : 0), () => IN.SHIELD);
+    expect(ev.find((e) => e.attacker === 0)?.kind).toBe('shield');
+    expect(s.fighters[1].percent).toBe(0);
+  });
+
+  it('la capriola rende intoccabili per qualche frame', () => {
+    const s = faceOff();
+    // P2 alza lo scudo e rotola mentre P1 fa il jab
+    const ev = run(s, 20, (i) => (i === 1 ? IN.ATTACK : 0), (i) => (i < 1 ? IN.SHIELD : IN.SHIELD | IN.RIGHT));
+    expect(ev.filter((e) => e.kind === 'hit')).toHaveLength(0);
+  });
+
+  it('il pestone in aria schiaccia verso il basso', () => {
+    const s = createGame();
     const [a, d] = s.fighters;
-    expect(a.hitstop).toBe(MOVES.jab.hitstop);
-    const tA = a.t;
-    const stun = d.stun;
-    step(s, [0, 0]);
-    expect(a.t).toBe(tA);
-    expect(d.stun).toBe(stun);
-    for (let i = 0; i < MOVES.jab.hitstop; i++) step(s, [0, 0]);
-    expect(a.t).toBe(tA + 1);
-  });
-
-  it('la guardia in piedi para alti e medi ma non i bassi', () => {
-    for (const [btn, expected] of [
-      [IN.P1, 'block'],
-      [IN.P2, 'block'],
-      [IN.K1, 'hit'],
-    ] as const) {
-      const s = createGame();
-      closeIn(s);
-      const { events } = press(s, btn, IN.BACK);
-      expect(events[0]?.kind).toBe(expected);
+    Object.assign(a, { x: 0, y: 3000, grounded: false, action: 'air' });
+    Object.assign(d, { x: 200, y: 1400, grounded: false, action: 'air' });
+    // tienili sospesi: niente gravità per il test, si guarda solo il primo contatto
+    const ev: GameEvent[] = [];
+    for (let i = 0; i < 20 && !ev.length; i++) {
+      a.y = 3000; a.vy = 0; d.y = 1400 + 200; d.vy = 0;
+      ev.push(...step(s, [i === 0 ? IN.ATTACK | IN.DOWN : 0, 0]));
     }
-  });
-
-  it('la guardia bassa para i bassi, prende i medi e gli alti passano sopra', () => {
-    const s1 = createGame();
-    closeIn(s1);
-    expect(press(s1, IN.K1, IN.BACK | IN.DOWN).events[0]?.kind).toBe('block');
-
-    const s2 = createGame();
-    closeIn(s2);
-    expect(press(s2, IN.P2, IN.BACK | IN.DOWN).events[0]?.kind).toBe('hit');
-
-    const s3 = createGame();
-    closeIn(s3);
-    expect(press(s3, IN.P1, IN.DOWN | IN.BACK).events).toHaveLength(0);
-  });
-
-  it('un input premuto durante il recovery entra nel buffer', () => {
-    const s = createGame();
-    closeIn(s);
-    const total = totalFrames(MOVES.jab) + MOVES.jab.hitstop;
-    const events: HitEvent[] = [];
-    for (let i = 0; i < 80; i++) {
-      // Secondo jab premuto 3 frame prima che il primo finisca.
-      const inp = i === 0 || i === total - 3 ? IN.P1 : 0;
-      events.push(...step(s, [inp, 0]));
-    }
-    expect(events.filter((e) => e.moveId === 'jab')).toHaveLength(2);
-  });
-
-  it('il sidestep schiva un colpo lineare', () => {
-    const control = createGame();
-    closeIn(control);
-    expect(press(control, IN.K2).events[0]?.kind).toBe('hit');
-
-    const s = createGame();
-    closeIn(s);
-    const events: HitEvent[] = [];
-    for (let i = 0; i < 40; i++) {
-      events.push(...step(s, [i === 0 ? IN.K2 : 0, i === 0 ? IN.UP : 0]));
-    }
-    expect(events).toHaveLength(0);
-  });
-
-  it('i muri contengono i lottatori', () => {
-    const s = createGame();
-    for (let i = 0; i < 600; i++) step(s, [IN.BACK, IN.BACK]);
-    for (const f of s.fighters) expect(Math.abs(f.x)).toBeLessThanOrEqual(4700);
-  });
-
-  it('KO e reset del round', () => {
-    const s = createGame();
-    s.fighters[1].hp = 10;
-    closeIn(s);
-    const { events } = press(s, IN.P1, 0, 30);
-    expect(events[0].ko).toBe(true);
-    expect(s.fighters[1].state).toBe('ko');
-    for (let i = 0; i < 200; i++) step(s, [0, 0]);
-    expect(s.fighters[1].hp).toBe(1000);
+    expect(ev[0]?.moveId).toBe('dair');
+    expect(d.ly).toBeLessThan(0);
   });
 });
