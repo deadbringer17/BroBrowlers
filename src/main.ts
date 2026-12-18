@@ -1,5 +1,5 @@
 import './style.css';
-import { installAudioUnlock, playEvents } from './game/audio';
+import { installAudioUnlock, playCountdown, playEvents, resetAudioState, watchState } from './game/audio';
 import { ROSTER } from './game/characters';
 import { installKeyboard, readControls, toSimInput } from './game/controls';
 import { Cpu } from './game/cpu';
@@ -15,6 +15,8 @@ const STEP_MS = 1000 / FPS;
 const MAX_STEPS_PER_FRAME = 8;
 /** Dopo l'ultimo KO si lascia vedere l'esplosione prima della schermata dei risultati. */
 const RESULTS_DELAY = 90;
+/** Conto alla rovescia 3, 2, 1, VIA! prima di ogni partita (frame per numero). */
+const COUNT_STEP = 45;
 
 const renderer = new Renderer(document.getElementById('app')!);
 const hud = new Hud(document.getElementById('hud')!);
@@ -26,12 +28,13 @@ let cpu: Cpu | null = null;
 let running = false;
 let paused = false;
 let endTimer = 0;
+let countdown = 0;
 /** Tutti gli input della partita: è già un replay. */
 let replay: number[][] = [];
 
 function startMatch(s: MatchSetup): void {
   setup = s;
-  game = createGame(2);
+  game = createGame(2, [s.p1.kind, s.p2.kind]);
   cpu = s.versusCpu ? new Cpu((Date.now() & 0xffffff) | 1, s.cpuLevel) : null;
   replay = [];
   renderer.setFighters([s.p1, s.p2]);
@@ -40,7 +43,22 @@ function startMatch(s: MatchSetup): void {
   running = true;
   paused = false;
   endTimer = 0;
-  hud.show('VIA!', 50);
+  countdown = COUNT_STEP * 3;
+  resetAudioState();
+}
+
+/** Durante il conto alla rovescia la partita è ferma: si vedono i lottatori, nessuno si muove. */
+function tickCountdown(): void {
+  if (countdown % COUNT_STEP === 0) {
+    hud.show(String(countdown / COUNT_STEP), COUNT_STEP);
+    playCountdown(false);
+  }
+  if (--countdown === 0) {
+    hud.show('VIA!', 50);
+    playCountdown(true);
+  }
+  renderer.tickEffects(game);
+  hud.tick();
 }
 
 function quitToTitle(): void {
@@ -51,7 +69,7 @@ function quitToTitle(): void {
 }
 
 function openPause(): void {
-  if (!running || endTimer > 0) return;
+  if (!running || endTimer > 0 || countdown > 0) return;
   paused = true;
   menu.pause({
     resume: () => (paused = false),
@@ -87,8 +105,9 @@ function tick(): void {
   const events = step(game, inputs);
   renderer.onEvents(events);
   playEvents(events);
+  watchState(game);
   for (const e of events) if (e.kind === 'ko') hud.show(game.fighters[e.defender].stocks > 0 ? 'K.O.!' : 'GAME!', 70);
-  renderer.tickEffects();
+  renderer.tickEffects(game);
   hud.tick();
 
   if (game.winner >= 0 && endTimer === 0) endTimer = RESULTS_DELAY;
@@ -110,8 +129,10 @@ function loop(now: number): void {
   while (acc >= STEP_MS && steps < MAX_STEPS_PER_FRAME) {
     acc -= STEP_MS;
     steps++;
-    if (running && !paused) tick();
-    else renderer.tickEffects();
+    if (running && !paused) {
+      if (countdown > 0) tickCountdown();
+      else tick();
+    } else renderer.tickEffects(game);
   }
   if (steps === MAX_STEPS_PER_FRAME) acc = 0;
   renderer.render(game);
@@ -125,12 +146,14 @@ function attractMode(): void {
   const id = ++demoId;
   const a = new Cpu(11, 2);
   const b = new Cpu(29, 2);
-  game = createGame(2);
-  renderer.setFighters([ROSTER[0], ROSTER[1 % ROSTER.length]]);
+  const pa = ROSTER[Math.floor(Math.random() * ROSTER.length)];
+  const pb = ROSTER[Math.floor(Math.random() * ROSTER.length)];
+  game = createGame(2, [pa.kind, pb.kind]);
+  renderer.setFighters([pa, pb]);
   const demo = () => {
     if (running || id !== demoId) return;
     renderer.onEvents(step(game, [a.next(game, 0), b.next(game, 1)]));
-    if (game.winner >= 0 && game.resetTimer === 1) game = createGame(2);
+    if (game.winner >= 0 && game.resetTimer === 1) game = createGame(2, [pa.kind, pb.kind]);
     setTimeout(demo, STEP_MS);
   };
   demo();
