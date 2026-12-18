@@ -8,7 +8,7 @@ import type { ScreenFrame } from './controls';
 const MM = 0.001; // la sim lavora in millimetri, Three.js in metri
 
 const COLORS = {
-  body: [0x8a8f98, 0x6f747c],
+  body: [0xd9774f, 0x4f86d9], // P1 arancione, P2 blu
   hitFlash: 0xffffff,
   blockFlash: 0x6fb7ff,
   hurt: 0x3ddc84,

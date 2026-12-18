@@ -17,7 +17,7 @@ export class Hud {
   constructor(root: HTMLElement) {
     root.innerHTML = `
       <div class="bars">
-        <div class="bar"><div class="fill" id="hp0"></div><span>P1</span></div>
+        <div class="bar"><div class="fill" id="hp0"></div><span>P1 (tu)</span></div>
         <div class="bar right"><div class="fill" id="hp1"></div><span>P2</span></div>
       </div>
       <div class="banner" id="banner"></div>
