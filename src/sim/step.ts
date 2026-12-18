@@ -271,11 +271,16 @@ export function hurtHeight(f: Fighter): number {
   return lowState ? CROUCH_HEIGHT : STAND_HEIGHT;
 }
 
-export function hitboxCenter(f: Fighter, m: MoveData): { x: number; y: number; z: number } {
+/** Centro e raggio della hitbox al frame corrente dell'attacco, in coordinate di mondo (mm). */
+export function hitboxCenter(f: Fighter, m: MoveData): { x: number; y: number; z: number; r: number } {
+  const row = m.hitboxes[Math.min(f.t, m.hitboxes.length) - 1];
+  const [, lx, ly, lz, r] = row;
+  // avanti = (fx, fz), sinistra = (fz, -fx), tutto scalato di DIR_ONE
   return {
-    x: f.x + Math.trunc((f.fx * m.reach) / DIR_ONE),
-    y: m.height,
-    z: f.z + Math.trunc((f.fz * m.reach) / DIR_ONE),
+    x: f.x + Math.trunc((f.fx * lz + f.fz * lx) / DIR_ONE),
+    y: ly,
+    z: f.z + Math.trunc((f.fz * lz - f.fx * lx) / DIR_ONE),
+    r,
   };
 }
 
@@ -288,9 +293,9 @@ function activeMoveThatConnects(a: Fighter, d: Fighter): MoveData | null {
   // Sfera contro cilindro verticale.
   const dx = c.x - d.x;
   const dz = c.z - d.z;
-  const reach = m.radius + HURT_RADIUS;
+  const reach = c.r + HURT_RADIUS;
   if (dx * dx + dz * dz > reach * reach) return null;
-  if (c.y - m.radius > hurtHeight(d) || c.y + m.radius < 0) return null;
+  if (c.y - c.r > hurtHeight(d) || c.y + c.r < 0) return null;
   return m;
 }
 

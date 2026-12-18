@@ -8,13 +8,16 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bake": "tsx scripts/bake.ts"
   },
   "dependencies": {
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "@types/three": "^0.187.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"

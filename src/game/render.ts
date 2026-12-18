@@ -4,6 +4,7 @@ import { MOVES, phaseAt } from '../sim/moves';
 import type { Fighter, GameState } from '../sim/state';
 import { hitboxCenter, hurtHeight, type HitEvent } from '../sim/step';
 import type { ScreenFrame } from './controls';
+import { Mannequin } from './mannequin';
 
 const MM = 0.001; // la sim lavora in millimetri, Three.js in metri
 
@@ -19,8 +20,7 @@ const COLORS = {
 
 interface FighterView {
   root: THREE.Group;
-  body: THREE.Mesh<THREE.CapsuleGeometry, THREE.MeshStandardMaterial>;
-  nose: THREE.Mesh;
+  body: Mannequin;
   hurt: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>;
   hit: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   flash: number; // frame di flash rimanenti
@@ -92,19 +92,8 @@ export class Renderer {
   private makeFighter(i: 0 | 1): FighterView {
     const root = new THREE.Group();
     const r = HURT_RADIUS * MM;
-    const h = STAND_HEIGHT * MM;
-    const body = new THREE.Mesh(
-      new THREE.CapsuleGeometry(r, h - 2 * r, 8, 16),
-      new THREE.MeshStandardMaterial({ color: COLORS.body[i], roughness: 0.7 }),
-    );
-    root.add(body);
-
-    // "Naso": dice da che parte guarda la capsula.
-    const nose = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, 0.08, 0.2),
-      new THREE.MeshStandardMaterial({ color: i === 0 ? 0xff7a59 : 0x59a8ff }),
-    );
-    root.add(nose);
+    const body = new Mannequin(COLORS.body[i]);
+    root.add(body.group);
 
     const hurt = new THREE.Mesh(
       new THREE.CylinderGeometry(r, r, 1, 16, 1, true),
@@ -120,7 +109,7 @@ export class Renderer {
     this.scene.add(hit); // in coordinate di mondo
 
     this.scene.add(root);
-    return { root, body, nose, hurt, hit, flash: 0, flashColor: COLORS.hitFlash };
+    return { root, body, hurt, hit, flash: 0, flashColor: COLORS.hitFlash };
   }
 
   resize(): void {
@@ -188,23 +177,25 @@ export class Renderer {
     }) as [ScreenFrame, ScreenFrame];
   }
 
+  private lastRender = performance.now();
+
   render(s: GameState): void {
-    for (let i = 0; i < 2; i++) this.drawFighter(this.views[i], s.fighters[i]);
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - this.lastRender) / 1000);
+    this.lastRender = now;
+    for (let i = 0; i < 2; i++) this.drawFighter(this.views[i], s.fighters[i], dt);
     this.updateCamera(s);
     this.renderer.render(this.scene, this.camera);
   }
 
-  private drawFighter(v: FighterView, f: Fighter): void {
+  private drawFighter(v: FighterView, f: Fighter, dt: number): void {
     const fx = f.fx / DIR_ONE;
     const fz = f.fz / DIR_ONE;
     v.root.position.set(f.x * MM, 0, f.z * MM);
     v.root.rotation.y = Math.atan2(fx, fz); // solo grafica: la sim non usa trigonometria
 
     const height = hurtHeight(f) * MM;
-    const squash = f.state === 'ko' ? 0.25 : height / (STAND_HEIGHT * MM);
-    v.body.scale.set(1, squash, 1);
-    v.body.position.y = (STAND_HEIGHT * MM * squash) / 2;
-    v.nose.position.set(0, height - 0.35, HURT_RADIUS * MM);
+    v.body.update(f, dt);
 
     const mat = v.body.material;
     if (v.flash > 0) mat.emissive.setHex(v.flashColor), (mat.emissiveIntensity = 0.9);
@@ -223,7 +214,7 @@ export class Renderer {
         const c = hitboxCenter(f, m);
         v.hit.visible = true;
         v.hit.position.set(c.x * MM, c.y * MM, c.z * MM);
-        v.hit.scale.setScalar(m.radius * MM);
+        v.hit.scale.setScalar(c.r * MM);
         v.hit.material.color.setHex(phase === 'active' && !f.hasHit ? COLORS.hitActive : COLORS.hitStartup);
       }
     }

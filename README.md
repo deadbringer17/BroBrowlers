@@ -39,9 +39,12 @@ umano, manichino fermo, guardia alta, guardia bassa.
 ## Architettura
 
 ```
+src/canon/  il MANICHINO UFFICIALE: scheletro canonico (1,80 m), animazioni con frame data canonici,
+            cinematica e "cottura" delle hitbox. Usa float: gira solo offline e nel rendering.
 src/sim/    logica di gioco, deterministica, nessuna dipendenza da Three.js o DOM
+  baked-hitboxes.json  hitbox di ogni frame di ogni colpo, cotte dalle ossa (GENERATO: npm run bake)
   input.ts      input di un frame = bitmask di interi (direzioni relative al lottatore)
-  moves.ts      frame data dei 4 colpi: l'unico file da toccare per il bilanciamento
+  moves.ts      dati di gioco dei 4 colpi (danno, stun, hitstop): qui si bilancia
   constants.ts  velocità, distanze, durate
   state.ts      stato della partita
   step.ts       step(stato, input) → eventi. Un frame a 60 Hz.
@@ -60,5 +63,15 @@ Regole della simulazione:
 - Hitstop: su contatto entrambi i lottatori si congelano; gli input premuti nel frattempo
   restano nel buffer (6 frame).
 - Ogni partita registra gli input in `window.bro.replay`: è già un replay.
+
+### Manichino e animazioni (inizio Fase 1)
+
+1. Modifichi un'animazione in `src/canon/anims.ts` (pose per keyframe, rotazioni in gradi).
+2. `npm run bake` ricalcola le hitbox dalle ossa e scrive `src/sim/baked-hitboxes.json`.
+3. Un test fallisce se ti dimentichi il passo 2, e controlla che alti/medi/bassi
+   abbiano l'altezza giusta all'impatto.
+
+Il frame d'impatto della posa coincide con il primo frame attivo: frame data e animazione
+non possono più divergere.
 
 Fuori dalla Fase 0 per scelta: prese (dopo la Fase 1), salto, combo/cancel, modelli GLB.

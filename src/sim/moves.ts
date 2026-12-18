@@ -1,10 +1,12 @@
+import baked from './baked-hitboxes.json';
 import { IN } from './input';
 
 export type HitLevel = 'high' | 'mid' | 'low';
 
 /**
- * Frame data CANONICI di un colpo. In futuro arriveranno dalla libreria di animazioni
- * del manichino; per ora sono scritti a mano qui e sono l'unica cosa da toccare per il bilanciamento.
+ * Un colpo = dati di gioco (danno, stun, hitstop...) scritti qui
+ * + frame data e hitbox CANONICI che arrivano dall'animazione del manichino,
+ * già "cotti" in interi in `baked-hitboxes.json` (vedi src/canon/ e `npm run bake`).
  */
 export interface MoveData {
   id: string;
@@ -20,37 +22,38 @@ export interface MoveData {
   blockstun: number;
   hitstop: number; // frame di freeze su hit (su block: 2/3)
   knockback: number; // mm/frame iniziali sul difensore
-  /** Hitbox: sfera davanti all'attaccante. */
-  reach: number; // distanza in avanti del centro, mm
-  height: number; // altezza del centro, mm
-  radius: number;
+  /**
+   * Hitbox per ogni frame (indice = frame - 1): [frame, x, y, z, raggio] in spazio personaggio,
+   * x = sinistra del lottatore, z = avanti. Calcolata dalle ossa del manichino.
+   */
+  hitboxes: ReadonlyArray<readonly number[]>;
+}
+
+type GameplayData = Omit<MoveData, 'startup' | 'active' | 'recovery' | 'hitboxes'>;
+
+function fromAnim(g: GameplayData): MoveData {
+  const b = (baked.moves as Record<string, { startup: number; active: number; recovery: number; frames: number[][] }>)[g.id];
+  if (!b) throw new Error(`Animazione mancante per il colpo ${g.id}: esegui npm run bake`);
+  return { ...g, startup: b.startup, active: b.active, recovery: b.recovery, hitboxes: b.frames };
 }
 
 export const MOVES: Record<string, MoveData> = {
-  jab: {
+  jab: fromAnim({
     id: 'jab', name: 'Jab (alto)', button: IN.P1, level: 'high',
-    startup: 10, active: 2, recovery: 12,
     damage: 50, hitstun: 21, blockstun: 14, hitstop: 6, knockback: 18,
-    reach: 650, height: 1550, radius: 150,
-  },
-  midPunch: {
+  }),
+  midPunch: fromAnim({
     id: 'midPunch', name: 'Pugno medio', button: IN.P2, level: 'mid',
-    startup: 13, active: 3, recovery: 18,
     damage: 80, hitstun: 26, blockstun: 17, hitstop: 9, knockback: 26,
-    reach: 700, height: 1150, radius: 160,
-  },
-  lowKick: {
+  }),
+  lowKick: fromAnim({
     id: 'lowKick', name: 'Calcio basso', button: IN.K1, level: 'low',
-    startup: 16, active: 3, recovery: 22,
     damage: 60, hitstun: 26, blockstun: 11, hitstop: 8, knockback: 16,
-    reach: 750, height: 250, radius: 170,
-  },
-  heavyKick: {
+  }),
+  heavyKick: fromAnim({
     id: 'heavyKick', name: 'Calcio pesante (medio)', button: IN.K2, level: 'mid',
-    startup: 20, active: 4, recovery: 26,
     damage: 140, hitstun: 34, blockstun: 18, hitstop: 14, knockback: 70,
-    reach: 800, height: 1100, radius: 190,
-  },
+  }),
 };
 
 export const MOVE_LIST: MoveData[] = Object.values(MOVES);
