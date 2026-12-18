@@ -57,13 +57,16 @@ export class Mannequin {
       if (this.parts.has(o.name) && !found.has(o.name)) found.set(o.name, o);
     });
     if (found.size < this.rig.bones.length) return; // modello incompleto: si tengono le capsule
+    // Ogni pezzo è modellato con l'origine sul giunto a riposo: lo si porta all'origine del suo supporto.
+    // Si tolgono solo la posizione del giunto: rotazione e scala restano (i modelli compressi con
+    // meshopt/quantizzazione mettono lì la scala che decodifica le coordinate).
+    const rest = solvePose(this.rig.bones, {});
     for (const b of this.rig.bones) {
       const holder = this.parts.get(b.name)!;
       holder.clear();
       const node = found.get(b.name)!;
-      node.position.set(0, 0, 0);
-      node.quaternion.identity();
-      node.scale.set(1, 1, 1);
+      const j = rest[b.name].joint;
+      node.position.set(node.position.x - j[0] * MM, node.position.y - j[1] * MM, node.position.z - j[2] * MM);
       node.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.isMesh) {

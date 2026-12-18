@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "bake": "tsx scripts/bake.ts",
-    "build:artifact": "tsc --noEmit && VITE_MODEL_EXT=json vite build && tsx scripts/glb-to-json.ts"
+    "build:artifact": "tsc --noEmit && VITE_MODEL_EXT=json vite build && tsx scripts/glb-to-json.ts",
+    "models:compress": "npx -y @gltf-transform/cli@4.5.1 meshopt public/models/ember.glb public/models/ember.glb"
   },
   "dependencies": {
     "three": "^0.187.0"

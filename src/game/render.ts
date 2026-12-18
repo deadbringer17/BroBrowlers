@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { SHIELD_MAX } from '../sim/constants';
 import { phaseAt } from '../sim/moves';
 import { BLAST, MAIN, PLATFORMS } from '../sim/stage';
@@ -35,7 +36,8 @@ interface Particle {
   grow: number;
 }
 
-const loader = new GLTFLoader();
+/** I modelli possono essere compressi con meshopt (scripts: models:compress): il decoder è JavaScript, niente file extra. */
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const RING_GEO = new THREE.RingGeometry(0.6, 1, 24);
 const TMP = new THREE.Vector3();
 const SPARK_GEO = new THREE.SphereGeometry(1, 6, 4);

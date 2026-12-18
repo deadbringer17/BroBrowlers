@@ -9,6 +9,7 @@ Passi:
 3. la colora (colori per vertice, regole per zone: corpo, pancia, cresta e spine, punta della coda, artigli);
 4. la divide in un pezzo per osso della corporatura, chiamato come l'osso, origine sul giunto
    (come i lottatori fatti in Blender: il gioco li muove con le stesse animazioni).
+Poi comprimere: `npm run models:compress` (meshopt, circa 4 volte più piccolo; il gioco lo decodifica da solo).
 """
 import math
 import os
@@ -22,7 +23,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from fighters import E, J, OUT_DIR, load_rig  # noqa: E402
 
-TARGET_TRIS = 24000
+# Abbastanza triangoli da restare fedeli alla forma di Meshy (a distanza di gioco non si vede differenza),
+# pochi abbastanza per un telefono. Il file poi si comprime con meshopt (scripts/optimize-model.ts).
+TARGET_TRIS = 90000
 
 
 def srgb(h):
@@ -30,12 +33,120 @@ def srgb(h):
     return [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
 
 
-BODY = srgb(0xd8452a)
-BELLY = srgb(0xffd08a)
-SPIKE = srgb(0xffb020)
-FLAME = srgb(0xffe04a)
-CLAW = srgb(0x5a2a1e)
-DARK = srgb(0x8f2a1a)
+BODY = srgb(0xe2532c)      # rosso brace
+BODY_TOP = srgb(0xb8321f)  # più scuro su schiena e testa
+BELLY = srgb(0xffd49a)     # pancia e gola
+SPIKE = srgb(0xffa21f)     # spine e cresta
+SPIKE_TIP = srgb(0xffe066)
+FLAME = srgb(0xffe75a)     # fiamma della coda
+FLAME_BASE = srgb(0xff7a1a)
+CLAW = srgb(0xf3e6c8)      # artigli color avorio
+SOLE = srgb(0x7a2a1c)
+EYE = srgb(0xffd23a)       # iride gialla
+PUPIL = srgb(0x1a0f0a)
+
+
+def mixc(a, b, t):
+    t = max(0.0, min(1.0, t))
+    return [a[i] + (b[i] - a[i]) * t for i in range(3)]
+
+
+def paint(me, H):
+    """Colori per vertice a zone. Il davanti del lottatore è -y in Blender, il dietro +y."""
+    bm = bmesh.new()
+    bm.from_mesh(me.data)
+    bm.normal_update()
+    bm.verts.ensure_lookup_table()
+    verts = bm.verts
+    ymin = min(v.co.y for v in verts)  # punto più avanti (muso)
+    ymax = max(v.co.y for v in verts)  # punto più indietro (punta della coda)
+
+    # cavità: quanto i vicini stanno "sopra" la normale (pieghe, bocca, solchi delle scaglie)
+    cav = {}
+    for v in verts:
+        acc, n = 0.0, 0
+        for e in v.link_edges:
+            d = e.other_vert(v).co - v.co
+            if d.length > 1e-9:
+                acc += v.normal.dot(d.normalized())
+                n += 1
+        cav[v.index] = acc / n if n else 0.0
+
+    # occhi (fessure sotto le sopracciglia) e narici: posizioni misurate sul modello di Meshy
+    eye_z, eye_x = 0.80 * H, 0.06 * H
+    nose_z, nose_x = 0.715 * H, 0.055 * H
+    face_front = {}
+    for side in (-1, 1):
+        cand = [v for v in verts if abs(v.co.x - side * eye_x) < 0.04 * H and abs(v.co.z - eye_z) < 0.04 * H]
+        face_front[side] = min((v.co.y for v in cand), default=ymin)
+
+    colors = {}
+    keep = set()  # vertici da non sfumare (occhi)
+    for v in verts:
+        p, n = v.co, v.normal
+        h = p.z / H
+        back = (p.y - ymin) / (ymax - ymin)  # 0 davanti, 1 punta della coda
+        c = mixc(BODY, BODY_TOP, 0.6 * max(0.0, n.z) + 0.5 * max(0.0, n.y))
+        # pancia e gola: davanti, al centro
+        if n.y < -0.35 and 0.18 < h < 0.66 and abs(p.x) < 0.16 * H:
+            c = BELLY
+        # spine sulla schiena e cresta: in mezzo, sporgenti all'indietro o in alto
+        spine_line = abs(p.x) < 0.07 * H
+        if spine_line and ((p.y > 0.06 * H and n.y > 0.1 and h > 0.25) or (h > 0.88)):
+            c = mixc(SPIKE, SPIKE_TIP, (h - 0.3) * 1.4 if h > 0.88 else 0.3)
+        # coda: fiamma verso la punta
+        if back > 0.82:
+            c = mixc(FLAME_BASE, FLAME, (back - 0.82) / 0.12)
+        # artigli: in fondo davanti ai piedi, e punte delle mani
+        if h < 0.06 and p.y < ymin + 0.12 * H + (0.0 if abs(p.x) > 0.0 else 0):
+            c = CLAW if n.y < 0.2 else SOLE
+        elif h < 0.015:
+            c = SOLE
+        if 0.38 < h < 0.5 and abs(p.x) > 0.27 * H and n.z < 0.3:
+            c = CLAW
+        # narici scure
+        for side in (-1, 1):
+            r = ((p.x - side * nose_x) / (0.03 * H)) ** 2 + ((p.z - nose_z) / (0.025 * H)) ** 2
+            if r < 1 and n.y < -0.2:
+                c = mixc(SOLE, c, r)
+        fixed = False
+        # occhi: fessura gialla inclinata (sguardo deciso) con pupilla verticale
+        for side in (-1, 1):
+            dx = p.x - side * eye_x
+            dz = p.z - (eye_z + side * dx * 0.0 - abs(dx) * 0.0) + dx * side * 0.35
+            r = (dx / (0.034 * H)) ** 2 + (dz / (0.017 * H)) ** 2
+            if r < 1 and p.y < face_front[side] + 0.06 * H and n.y < 0.1:
+                c = PUPIL if abs(dx) < 0.009 * H else EYE
+                fixed = True
+        # ombre nelle pieghe, luce leggera sui bordi
+        k = 1.0 - max(0.0, cav[v.index]) * 2.2 + max(0.0, -cav[v.index]) * 0.4
+        k = max(0.35, min(1.15, k))
+        colors[v.index] = [x * k for x in c]
+        if fixed:
+            keep.add(v.index)
+
+    # due passate di sfumatura: bordi tra le zone morbidi invece che seghettati
+    for _ in range(2):
+        nxt = {}
+        for v in verts:
+            if v.index in keep:
+                nxt[v.index] = colors[v.index]
+                continue
+            acc = list(colors[v.index])
+            for e in v.link_edges:
+                o = colors[e.other_vert(v).index]
+                acc = [acc[i] + o[i] for i in range(3)]
+            m = len(v.link_edges) + 1
+            nxt[v.index] = [x / m for x in acc]
+        colors = nxt
+
+    layer = bm.loops.layers.color.new("Col")
+    for f in bm.faces:
+        for loop in f.loops:
+            c = colors[loop.vert.index]
+            loop[layer] = (c[0], c[1], c[2], 1.0)
+    bm.to_mesh(me.data)
+    bm.free()
 
 
 def seg_dist(p, a, b):
@@ -68,7 +179,10 @@ def main():
     if tris > TARGET_TRIS:
         dec = me.modifiers.new("dec", "DECIMATE")
         dec.ratio = TARGET_TRIS / tris
+        dec.use_symmetry = True
+        dec.symmetry_axis = "X"
         bpy.ops.object.modifier_apply(modifier="dec")
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(50))
     print(f"triangoli: {tris} -> {sum(len(p.vertices) - 2 for p in me.data.polygons)}")
 
     # 2. Scala e posizione: altezza voluta, piedi a z=0, centro su x; in profondità centrato su testa e busto.
@@ -84,35 +198,8 @@ def main():
     me.data.update()
     H = height_mm / 1000
 
-    # 3. Colori per vertice.
-    bm = bmesh.new()
-    bm.from_mesh(me.data)
-    bm.normal_update()
-    layer = bm.loops.layers.color.new("Col")
-    tail_y = max(v.co.y for v in bm.verts)
-    for f in bm.faces:
-        for loop in f.loops:
-            v = loop.vert
-            p, n = v.co, v.normal
-            h = p.z / H
-            c = BODY
-            if h < 0.035:
-                c = CLAW  # sotto i piedi e artigli
-            elif p.y > 0.08 and abs(p.x) < 0.09 and n.y > 0.15:
-                c = SPIKE  # spine sulla schiena (il dietro è +y in Blender)
-            elif h > 0.9 and abs(p.x) < 0.08:
-                c = SPIKE  # cresta in testa
-            if p.y > tail_y - 0.18 * H:
-                c = FLAME  # punta della coda
-            elif n.y < -0.45 and 0.2 < h < 0.6 and abs(p.x) < 0.17 * H:
-                c = BELLY  # pancia
-            # un po' di ombreggiatura: più scuro in basso e sui fianchi
-            k = 0.75 + 0.25 * min(1.0, h * 1.6)
-            if c is BODY and n.z < -0.5:
-                c = DARK
-            loop[layer] = (c[0] * k, c[1] * k, c[2] * k, 1.0)
-    bm.to_mesh(me.data)
-    bm.free()
+    # 3. Colori per vertice, dipinti per zone + ombre nelle pieghe (cavità).
+    paint(me, H)
 
     m = bpy.data.materials.new(f"{fid}_skin")
     m.use_nodes = True
