@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { SHIELD_MAX } from '../sim/constants';
 import { phaseAt } from '../sim/moves';
@@ -194,7 +195,7 @@ export class Renderer {
   private makeView(def: CharacterDef): FighterView {
     const man = new Mannequin(def.rig, def.fallback);
     this.scene.add(man.group);
-    void loadModel(def.model).then((g) => g && man.useModel(g.clone(true)));
+    void loadModel(def.model).then((g) => g && man.useModel(cloneSkinned(g)));
 
     const shield = new THREE.Mesh(
       new THREE.SphereGeometry(1, 24, 16),

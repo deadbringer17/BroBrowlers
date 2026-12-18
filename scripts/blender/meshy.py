@@ -229,55 +229,45 @@ def main():
     me.data.materials.clear()
     me.data.materials.append(m)
 
-    # 4. Un pezzo per osso: ogni faccia va all'osso più vicino (segmento giunto -> fine, pesato col raggio).
+    # 4. Pelle unica con pesi sulle ossa (non più un pezzo rigido per osso: ai giunti si aprivano buchi).
+    #    Ogni vertice segue fino a 4 ossa vicine, con pesi che sfumano secondo la distanza dal segmento
+    #    giunto -> fine osso (meno il raggio). Il gioco ricollega le ossa per nome (mannequin.ts).
     load_rig(rig)
     from fighters import REST
     bones = list(REST.keys())
     segs = {b: (Vector(J(b)), Vector(E(b)), REST[b]["radius"] / 1000) for b in bones}
-    bm = bmesh.new()
-    bm.from_mesh(me.data)
-    owner = {}
-    for f in bm.faces:
-        c = f.calc_center_median()
-        best, bd = None, 1e9
-        for b, (a, e, r) in segs.items():
-            d = seg_dist(c, a, e) - r * 0.6
-            if d < bd:
-                best, bd = b, d
-        owner[f.index] = best
-    bm.free()
 
-    pieces = []
+    arm_data = bpy.data.armatures.new(f"{fid}_rig")
+    arm = bpy.data.objects.new(f"{fid}_rig", arm_data)
+    bpy.context.collection.objects.link(arm)
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
     for b in bones:
-        idx = [i for i, ob in owner.items() if ob == b]
-        if idx:
-            dup = me.copy()
-            dup.data = me.data.copy()
-            bpy.context.collection.objects.link(dup)
-            bm = bmesh.new()
-            bm.from_mesh(dup.data)
-            keep = set(idx)
-            bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in keep], context="FACES")
-            bm.to_mesh(dup.data)
-            bm.free()
-            dup.name = b
-            dup.data.name = b
-        else:
-            dup = bpy.data.objects.new(b, None)  # osso senza geometria: un nodo vuoto
-            bpy.context.collection.objects.link(dup)
-        # origine sul giunto
-        j = Vector(J(b))
-        if dup.type == "MESH":
-            for v in dup.data.vertices:
-                v.co -= j
-        dup.location = j
-        pieces.append(dup)
-    bpy.data.objects.remove(me)
-    print("pezzi:", {p.name: (len(p.data.polygons) if p.type == "MESH" else 0) for p in pieces})
+        eb = arm_data.edit_bones.new(b)
+        a, e, _ = segs[b]
+        eb.head = a
+        eb.tail = e if (e - a).length > 1e-4 else a + Vector((0, 0, 0.02))
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    groups = {b: me.vertex_groups.new(name=b) for b in bones}
+    sigma = 0.035 * H
+    for v in me.data.vertices:
+        d = sorted((seg_dist(v.co, a, e) - r * 0.6, b) for b, (a, e, r) in segs.items())[:4]
+        w = [(math.exp(-(di - d[0][0]) / sigma), b) for di, b in d]
+        w = [(x, b) for x, b in w if x > 0.02]
+        tot = sum(x for x, _ in w)
+        for x, b in w:
+            groups[b].add([v.index], x / tot, "REPLACE")
+    me.parent = arm
+    mod = me.modifiers.new("arm", "ARMATURE")
+    mod.object = arm
+    print("pelle con", len(bones), "ossa,", len(me.data.vertices), "vertici")
 
     out = os.path.join(OUT_DIR, f"{fid}.glb")
     bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=False, export_apply=True, export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=False, export_apply=False, export_skins=True, export_yup=True)
     print("esportato:", out, os.path.getsize(out) // 1024, "KB")
 
 
