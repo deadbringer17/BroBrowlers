@@ -31,7 +31,10 @@ interface Particle {
 
 const loader = new GLTFLoader();
 const modelCache = new Map<string, Promise<THREE.Group | null>>();
-function loadModel(url: string): Promise<THREE.Group | null> {
+/** Alcuni hosting non servono .glb: con VITE_MODEL_EXT=json si usano copie glTF in JSON (scripts/glb-to-json.ts). */
+const MODEL_EXT = (import.meta.env.VITE_MODEL_EXT as string | undefined) ?? 'glb';
+function loadModel(path: string): Promise<THREE.Group | null> {
+  const url = path.replace(/\.glb$/, '.' + MODEL_EXT);
   if (!modelCache.has(url)) {
     modelCache.set(
       url,
