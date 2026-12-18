@@ -52,6 +52,7 @@ export class Mannequin {
 
   /** Sostituisce le capsule con i pezzi del modello Blender (nodi con il nome delle ossa). */
   useModel(model: THREE.Object3D): void {
+    if (this.useSkin(model)) return;
     const found = new Map<string, THREE.Object3D>();
     model.traverse((o) => {
       if (this.parts.has(o.name) && !found.has(o.name)) found.set(o.name, o);
@@ -81,6 +82,56 @@ export class Mannequin {
       holder.add(node);
     }
     this.fallback = false;
+  }
+
+  /**
+   * Modello con pelle unica (SkinnedMesh) e ossa chiamate come quelle della corporatura: le ossa
+   * del file vengono sostituite dai supporti del manichino, così la pelle si piega ai giunti
+   * senza buchi. Le matrici inverse tengono conto della posa di riposo e della quantizzazione.
+   */
+  private useSkin(model: THREE.Object3D): boolean {
+    let skinned: THREE.SkinnedMesh | null = null;
+    model.traverse((o) => {
+      if (!skinned && (o as THREE.SkinnedMesh).isSkinnedMesh) skinned = o as THREE.SkinnedMesh;
+    });
+    const mesh = skinned as THREE.SkinnedMesh | null;
+    if (!mesh) return false;
+    const orig = mesh.skeleton;
+    if (!orig.bones.every((b) => this.parts.has(b.name))) return false;
+
+    model.updateMatrixWorld(true);
+    const rest = solvePose(this.rig.bones, {});
+    const m4 = new THREE.Matrix4();
+    const bones: THREE.Bone[] = [];
+    const inverses: THREE.Matrix4[] = [];
+    orig.bones.forEach((ob, i) => {
+      // posizione di riposo del vertice nello spazio del modello = ossoRiposo * inversa * bind
+      const restSpace = ob.matrixWorld.clone().multiply(orig.boneInverses[i]).multiply(mesh.bindMatrix);
+      const w = rest[ob.name];
+      const r = w.rot;
+      m4.set(r[0], r[1], r[2], 0, r[3], r[4], r[5], 0, r[6], r[7], r[8], 0, 0, 0, 0, 1);
+      m4.setPosition(w.joint[0] * MM, w.joint[1] * MM, w.joint[2] * MM);
+      inverses.push(m4.clone().invert().multiply(restSpace));
+      const bone = new THREE.Bone();
+      bone.name = ob.name;
+      this.parts.get(ob.name)!.add(bone);
+      bones.push(bone);
+    });
+    for (const holder of this.parts.values()) for (const c of [...holder.children]) if (!(c as THREE.Bone).isBone) holder.remove(c);
+    mesh.removeFromParent();
+    mesh.position.set(0, 0, 0);
+    mesh.quaternion.identity();
+    mesh.scale.set(1, 1, 1);
+    mesh.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
+    mesh.frustumCulled = false; // i limiti della geometria di riposo non seguono la posa
+    mesh.castShadow = true;
+    const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+    mesh.material = mat;
+    this.baseEmissive.set(mat, { color: mat.emissive.getHex(), intensity: mat.emissiveIntensity });
+    this.materials.push(mat);
+    this.body.add(mesh);
+    this.fallback = false;
+    return true;
   }
 
   get usingFallback(): boolean {

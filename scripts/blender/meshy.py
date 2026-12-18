@@ -29,20 +29,23 @@ TARGET_TRIS = 90000
 
 
 def srgb(h):
-    c = [((h >> s) & 255) / 255 for s in (16, 8, 0)]
-    return [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    # Il livello colore di bmesh è a byte e già in sRGB: l'esportatore glTF lo porta in lineare.
+    # (Linearizzarlo qui lo scuriva e lo rendeva più rosso due volte.)
+    return [((h >> s) & 255) / 255 for s in (16, 8, 0)]
 
 
-BODY = srgb(0xe2532c)      # rosso brace
-BODY_TOP = srgb(0xb8321f)  # più scuro su schiena e testa
-BELLY = srgb(0xffd49a)     # pancia e gola
-SPIKE = srgb(0xffa21f)     # spine e cresta
-SPIKE_TIP = srgb(0xffe066)
-FLAME = srgb(0xffe75a)     # fiamma della coda
-FLAME_BASE = srgb(0xff7a1a)
-CLAW = srgb(0xf3e6c8)      # artigli color avorio
-SOLE = srgb(0x7a2a1c)
-EYE = srgb(0xffd23a)       # iride gialla
+# palette presa dalla tavola di riferimento di Salvatore (assets/meshy/emberback-riferimento.png)
+BODY = srgb(0xd0623a)      # terracotta
+BODY_TOP = srgb(0xb54e30)  # più scuro su schiena e testa
+BELLY = srgb(0xecc394)     # pancia, gola e mento color sabbia
+SPIKE = srgb(0x4d3d39)     # spine e cresta: roccia scura
+SPIKE_TIP = srgb(0x5e4b45)
+LAVA = srgb(0xff7a1a)      # crepe incandescenti nelle spine
+FLAME = srgb(0xffa63a)     # fiamma della coda
+FLAME_BASE = srgb(0xf06a1c)
+CLAW = srgb(0x3f3330)      # artigli scuri
+SOLE = srgb(0x9a4228)
+EYE = srgb(0xffa52a)       # iride ambra
 PUPIL = srgb(0x1a0f0a)
 
 
@@ -80,12 +83,20 @@ def paint(me, H):
         cand = [v for v in verts if abs(v.co.x - side * eye_x) < 0.04 * H and abs(v.co.z - eye_z) < 0.04 * H]
         face_front[side] = min((v.co.y for v in cand), default=ymin)
 
+    # punta dei piedi (artigli) e punta delle mani: le parti più avanti / più in basso
+    foot_front = min((v.co.y for v in verts if v.co.z < 0.07 * H), default=ymin)
+    arm = [v for v in verts if 0.3 * H < v.co.z < 0.62 * H]
+    xmax = max((abs(v.co.x) for v in arm), default=H)
+    hand_x = 0.8 * xmax
+    hand_low = {sd: min((v.co.z for v in arm if v.co.x * sd > hand_x), default=0.0) for sd in (-1, 1)}
+
     colors = {}
     keep = set()  # vertici da non sfumare (occhi)
     for v in verts:
         p, n = v.co, v.normal
         h = p.z / H
         back = (p.y - ymin) / (ymax - ymin)  # 0 davanti, 1 punta della coda
+        fixed_glow = False
         c = mixc(BODY, BODY_TOP, 0.6 * max(0.0, n.z) + 0.5 * max(0.0, n.y))
         # pancia e gola: davanti, al centro
         if n.y < -0.35 and 0.18 < h < 0.66 and abs(p.x) < 0.16 * H:
@@ -94,15 +105,19 @@ def paint(me, H):
         spine_line = abs(p.x) < 0.07 * H
         if spine_line and ((p.y > 0.06 * H and n.y > 0.1 and h > 0.25) or (h > 0.88)):
             c = mixc(SPIKE, SPIKE_TIP, (h - 0.3) * 1.4 if h > 0.88 else 0.3)
+            if cav[v.index] > 0.04:  # solchi tra le scaglie: lava che brilla
+                c = LAVA
+                fixed_glow = True
         # coda: fiamma verso la punta
         if back > 0.82:
             c = mixc(FLAME_BASE, FLAME, (back - 0.82) / 0.12)
         # artigli: in fondo davanti ai piedi, e punte delle mani
-        if h < 0.06 and p.y < ymin + 0.12 * H + (0.0 if abs(p.x) > 0.0 else 0):
-            c = CLAW if n.y < 0.2 else SOLE
+        if h < 0.07 and p.y < foot_front + 0.07 * H and n.y < 0.3:
+            c = CLAW
         elif h < 0.015:
             c = SOLE
-        if 0.38 < h < 0.5 and abs(p.x) > 0.27 * H and n.z < 0.3:
+        side = 1 if p.x > 0 else -1
+        if abs(p.x) > hand_x and hand_low[side] <= p.z < hand_low[side] + 0.045 * H:
             c = CLAW
         # narici scure
         for side in (-1, 1):
@@ -121,6 +136,8 @@ def paint(me, H):
         # ombre nelle pieghe, luce leggera sui bordi
         k = 1.0 - max(0.0, cav[v.index]) * 2.2 + max(0.0, -cav[v.index]) * 0.4
         k = max(0.35, min(1.15, k))
+        if fixed_glow:
+            k = 1.0  # la lava non va in ombra
         colors[v.index] = [x * k for x in c]
         if fixed:
             keep.add(v.index)
@@ -212,55 +229,45 @@ def main():
     me.data.materials.clear()
     me.data.materials.append(m)
 
-    # 4. Un pezzo per osso: ogni faccia va all'osso più vicino (segmento giunto -> fine, pesato col raggio).
+    # 4. Pelle unica con pesi sulle ossa (non più un pezzo rigido per osso: ai giunti si aprivano buchi).
+    #    Ogni vertice segue fino a 4 ossa vicine, con pesi che sfumano secondo la distanza dal segmento
+    #    giunto -> fine osso (meno il raggio). Il gioco ricollega le ossa per nome (mannequin.ts).
     load_rig(rig)
     from fighters import REST
     bones = list(REST.keys())
     segs = {b: (Vector(J(b)), Vector(E(b)), REST[b]["radius"] / 1000) for b in bones}
-    bm = bmesh.new()
-    bm.from_mesh(me.data)
-    owner = {}
-    for f in bm.faces:
-        c = f.calc_center_median()
-        best, bd = None, 1e9
-        for b, (a, e, r) in segs.items():
-            d = seg_dist(c, a, e) - r * 0.6
-            if d < bd:
-                best, bd = b, d
-        owner[f.index] = best
-    bm.free()
 
-    pieces = []
+    arm_data = bpy.data.armatures.new(f"{fid}_rig")
+    arm = bpy.data.objects.new(f"{fid}_rig", arm_data)
+    bpy.context.collection.objects.link(arm)
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
     for b in bones:
-        idx = [i for i, ob in owner.items() if ob == b]
-        if idx:
-            dup = me.copy()
-            dup.data = me.data.copy()
-            bpy.context.collection.objects.link(dup)
-            bm = bmesh.new()
-            bm.from_mesh(dup.data)
-            keep = set(idx)
-            bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in keep], context="FACES")
-            bm.to_mesh(dup.data)
-            bm.free()
-            dup.name = b
-            dup.data.name = b
-        else:
-            dup = bpy.data.objects.new(b, None)  # osso senza geometria: un nodo vuoto
-            bpy.context.collection.objects.link(dup)
-        # origine sul giunto
-        j = Vector(J(b))
-        if dup.type == "MESH":
-            for v in dup.data.vertices:
-                v.co -= j
-        dup.location = j
-        pieces.append(dup)
-    bpy.data.objects.remove(me)
-    print("pezzi:", {p.name: (len(p.data.polygons) if p.type == "MESH" else 0) for p in pieces})
+        eb = arm_data.edit_bones.new(b)
+        a, e, _ = segs[b]
+        eb.head = a
+        eb.tail = e if (e - a).length > 1e-4 else a + Vector((0, 0, 0.02))
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    groups = {b: me.vertex_groups.new(name=b) for b in bones}
+    sigma = 0.035 * H
+    for v in me.data.vertices:
+        d = sorted((seg_dist(v.co, a, e) - r * 0.6, b) for b, (a, e, r) in segs.items())[:4]
+        w = [(math.exp(-(di - d[0][0]) / sigma), b) for di, b in d]
+        w = [(x, b) for x, b in w if x > 0.02]
+        tot = sum(x for x, _ in w)
+        for x, b in w:
+            groups[b].add([v.index], x / tot, "REPLACE")
+    me.parent = arm
+    mod = me.modifiers.new("arm", "ARMATURE")
+    mod.object = arm
+    print("pelle con", len(bones), "ossa,", len(me.data.vertices), "vertici")
 
     out = os.path.join(OUT_DIR, f"{fid}.glb")
     bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=False, export_apply=True, export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=False, export_apply=False, export_skins=True, export_yup=True)
     print("esportato:", out, os.path.getsize(out) // 1024, "KB")
 
 

@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { ROSTER } from './game/characters';
 import { Mannequin } from './game/mannequin';
@@ -78,7 +79,7 @@ items.forEach((name, i) => {
 
 new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(def.model, (g) => {
   for (const man of mans) {
-    man.useModel(g.scene.clone(true));
+    man.useModel(cloneSkinned(g.scene));
     const f = (man as unknown as { f: ReturnType<typeof createFighter> }).f;
     for (let k = 0; k < 30; k++) man.update(f, 1 / 60);
   }
