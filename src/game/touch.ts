@@ -26,7 +26,7 @@ const NAMES: Record<ButtonKey, string> = { attack: 'attacco', special: 'speciale
 
 export function installTouch(root: HTMLElement, onShow: () => void): void {
   root.innerHTML = `
-    <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
+    <div class="stickzone" id="stickzone"><div class="stick" id="stick"><div class="knob" id="knob"></div></div></div>
     <div class="pad">${BUTTONS.map((b) => `<button class="tb ${b.key}" data-k="${b.key}" aria-label="${NAMES[b.key]}">${b.label}<small>${NAMES[b.key]}</small></button>`).join('')}</div>`;
 
   const show = () => {
@@ -38,15 +38,18 @@ export function installTouch(root: HTMLElement, onShow: () => void): void {
   if (matchMedia('(pointer: coarse)').matches) show();
   window.addEventListener('touchstart', show, { passive: true });
 
-  // Stick: 8 direzioni con zona morta.
+  // Stick "flottante": si appoggia il pollice ovunque nella metà sinistra e lo stick si centra lì.
+  // (Sul telefono il pollice non trova mai il cerchio esatto senza guardare.)
+  const zone = root.querySelector<HTMLElement>('#stickzone')!;
   const stick = root.querySelector<HTMLElement>('#stick')!;
   const knob = root.querySelector<HTMLElement>('#knob')!;
   let stickId: number | null = null;
+  let cx = 0;
+  let cy = 0;
   const setDir = (e: PointerEvent) => {
-    const r = stick.getBoundingClientRect();
-    const dx = e.clientX - (r.left + r.width / 2);
-    const dy = e.clientY - (r.top + r.height / 2);
-    const max = r.width / 2;
+    const max = stick.offsetWidth / 2;
+    const dx = e.clientX - cx;
+    const dy = e.clientY - cy;
     const len = Math.hypot(dx, dy);
     const k = len > max ? max / len : 1;
     knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
@@ -60,31 +63,91 @@ export function installTouch(root: HTMLElement, onShow: () => void): void {
   const clearDir = () => {
     stickId = null;
     knob.style.transform = '';
+    stick.style.left = stick.style.top = '';
+    stick.classList.remove('float');
     state.left = state.right = state.up = state.down = false;
   };
-  stick.addEventListener('pointerdown', (e) => {
+  zone.addEventListener('pointerdown', (e) => {
+    if (stickId !== null) return;
+    e.preventDefault();
     stickId = e.pointerId;
-    stick.setPointerCapture(e.pointerId);
+    zone.setPointerCapture(e.pointerId);
+    const r = stick.getBoundingClientRect();
+    const inside = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) <= r.width / 2;
+    if (inside) {
+      cx = r.left + r.width / 2;
+      cy = r.top + r.height / 2;
+    } else {
+      cx = e.clientX;
+      cy = e.clientY;
+      const zr = zone.getBoundingClientRect();
+      stick.classList.add('float');
+      stick.style.left = `${cx - zr.left - r.width / 2}px`;
+      stick.style.top = `${cy - zr.top - r.height / 2}px`;
+    }
     setDir(e);
   });
-  stick.addEventListener('pointermove', (e) => e.pointerId === stickId && setDir(e));
+  zone.addEventListener('pointermove', (e) => e.pointerId === stickId && setDir(e));
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
-    stick.addEventListener(ev, (e) => e.pointerId === stickId && clearDir());
+    zone.addEventListener(ev, (e) => e.pointerId === stickId && clearDir());
   }
 
-  for (const btn of root.querySelectorAll<HTMLElement>('.tb')) {
-    const key = btn.dataset.k as ButtonKey;
-    const up = () => {
-      state[key] = false;
-      btn.classList.remove('on');
-    };
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      btn.setPointerCapture(e.pointerId);
-      state[key] = true;
-      btn.classList.add('on');
+  // Tasti: ogni dito tiene premuto il tasto su cui si trova, e può scivolare su un altro
+  // (es. da A al salto) senza staccarsi dallo schermo.
+  const pad = root.querySelector<HTMLElement>('.pad')!;
+  const fingers = new Map<number, ButtonKey | null>();
+  const buttons = [...root.querySelectorAll<HTMLElement>('.tb')];
+  const refresh = () => {
+    const held = new Set(fingers.values());
+    for (const btn of buttons) {
+      const key = btn.dataset.k as ButtonKey;
+      state[key] = held.has(key);
+      btn.classList.toggle('on', state[key]);
+    }
+  };
+  const keyAt = (x: number, y: number): ButtonKey | null => {
+    // Tolleranza di qualche pixel attorno a ogni tasto: il pollice è largo.
+    let best: ButtonKey | null = null;
+    let bestD = Infinity;
+    for (const btn of buttons) {
+      const r = btn.getBoundingClientRect();
+      const dx = Math.max(r.left - x, 0, x - r.right);
+      const dy = Math.max(r.top - y, 0, y - r.bottom);
+      const d = Math.hypot(dx, dy);
+      if (d < bestD) {
+        bestD = d;
+        best = btn.dataset.k as ButtonKey;
+      }
+    }
+    return bestD <= 14 ? best : null;
+  };
+  pad.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    pad.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, keyAt(e.clientX, e.clientY));
+    refresh();
+  });
+  pad.addEventListener('pointermove', (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    const k = keyAt(e.clientX, e.clientY);
+    if (k !== fingers.get(e.pointerId)) {
+      fingers.set(e.pointerId, k);
+      refresh();
+    }
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+    pad.addEventListener(ev, (e) => {
+      if (fingers.delete(e.pointerId)) refresh();
     });
-    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) btn.addEventListener(ev, up);
   }
+
+  // Se l'app va in secondo piano mentre un dito è giù, nessun tasto resta "incastrato".
+  const releaseAll = () => {
+    fingers.clear();
+    refresh();
+    clearDir();
+  };
+  document.addEventListener('visibilitychange', () => document.hidden && releaseAll());
+  window.addEventListener('blur', releaseAll);
   root.addEventListener('contextmenu', (e) => e.preventDefault());
 }
