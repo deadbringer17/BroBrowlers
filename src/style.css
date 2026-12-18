@@ -4,7 +4,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1d22; col
 #hud { position: fixed; inset: 0; pointer-events: none; }
 .bars { position: absolute; top: 16px; left: max(24px, env(safe-area-inset-left)); right: max(24px, env(safe-area-inset-right)); display: flex; gap: 48px; }
 .bar { flex: 1; height: 18px; background: #3a1d1d; border: 2px solid #ddd; position: relative; }
-.bar .fill { height: 100%; width: 100%; background: linear-gradient(#ffd34d, #e8a317); transition: width 0.12s; }
+.bar .fill { height: 100%; width: 100%; background: #e8894f; transition: width 0.12s; }
 .bar.right .fill { margin-left: auto; }
 .bar span { position: absolute; top: 22px; font-weight: bold; }
 .bar.right span { right: 0; }
@@ -52,3 +52,4 @@ body.touch .help, body.touch .framedata, body.touch .log { display: none; }
   .toolbar button { font-size: 11px; padding: 4px 7px; }
   .debug, .log { top: 74px; }
 }
+.bar.right .fill { background: #4f8fe8; }
