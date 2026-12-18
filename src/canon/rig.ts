@@ -66,7 +66,7 @@ export interface Rig {
   attacks: Record<string, AttackAnim>;
 }
 
-export type RigId = 'biped' | 'saurian' | 'quadruped';
+export type RigId = 'biped' | 'saurian' | 'quadruped' | 'chibi';
 
 /** Comodo per scrivere le pose: la guardia più qualche osso cambiato. */
 export const over = (base: Pose, changes: Pose): Pose => ({ ...base, ...changes });
