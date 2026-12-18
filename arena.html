@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Bro Browlers · Arena esagonale</title>
+    <meta name="claude:search" content="Bro Browlers, arena 3D a scacchiera esagonale: tocca una casella e il personaggio ci cammina, vista inclinata dall'alto. Prima prova della nuova versione del gioco." />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #4f86d6; font-family: system-ui, sans-serif; touch-action: none; }
+      #app { position: fixed; inset: 0; }
+      #ui .pick { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+      #ui button { font: 700 14px system-ui; color: #fff; background: #1d2740cc; border: 2px solid var(--c, #fff6); border-radius: 12px; padding: 8px 12px; min-height: 40px; }
+      #ui .rot { position: fixed; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; gap: 8px; }
+      #ui .rot button { font-size: 24px; width: 56px; height: 56px; border-radius: 50%; padding: 0; }
+      #ui .hint { position: fixed; left: 12px; bottom: max(14px, env(safe-area-inset-bottom)); color: #fff; background: #1d274099; padding: 6px 10px; border-radius: 10px; font-size: 13px; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="ui"></div>
+    <script type="module" src="/src/arena/main.ts"></script>
+  </body>
+</html>
