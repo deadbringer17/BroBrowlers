@@ -132,7 +132,10 @@ export class Cpu {
       if (r < 0.45) return face | IN.ATTACK;
       if (r < 0.58) {
         // attacco smash: tiene premuto per caricarlo, di più se l'avversario è stordito
+        // lo smash vuole un colpo secco di direzione: se la sta già tenendo, prima la lascia un frame
         this.hold(face | IN.ATTACK, 8 + Math.floor(this.rnd() * 25));
+        if (f.prevInput & face) return 0;
+        this.planFrames--;
         return face | IN.ATTACK;
       }
       if (r < 0.68) return IN.DOWN | IN.ATTACK;

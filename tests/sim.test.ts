@@ -22,6 +22,10 @@ function faceOff(dist = 700): GameState {
   return s;
 }
 
+/** Colpo normale avanti: la direzione è già tenuta da qualche frame (cammina), poi attacco. Un colpo secco sarebbe uno smash. */
+const TILT_AT = 4;
+const tiltRight = (i: number) => (i < TILT_AT ? IN.RIGHT : i === TILT_AT ? IN.ATTACK | IN.RIGHT : 0);
+
 describe('simulazione a piattaforme', () => {
   it('è deterministica e usa solo interi', () => {
     let seed = 7;
@@ -96,16 +100,16 @@ describe('simulazione a piattaforme', () => {
 
   it('un colpo aumenta la percentuale, e più percentuale = lancio più lungo', () => {
     const fly = (startPercent: number) => {
-      const s = faceOff();
+      const s = faceOff(1000);
       s.fighters[1].percent = startPercent;
-      const ev = run(s, 4 + 1, (i) => (i === 0 ? IN.ATTACK | IN.RIGHT : 0));
+      const ev = run(s, TILT_AT + 5, tiltRight);
       run(s, 60);
       return { ev, s, x: s.fighters[1].x };
     };
     const low = fly(0);
     expect(low.ev.some((e) => e.kind === 'hit')).toBe(false); // il calcio avanti ha 9 frame di startup
-    const a = faceOff();
-    const ev = run(a, 15, (i) => (i === 0 ? IN.ATTACK | IN.RIGHT : 0));
+    const a = faceOff(1000);
+    const ev = run(a, TILT_AT + 15, tiltRight);
     const hit = ev.find((e) => e.kind === 'hit')!;
     expect(hit.moveId).toBe('ftilt');
     const ftilt = ROSTER[0].moves.ftilt;
@@ -113,9 +117,9 @@ describe('simulazione a piattaforme', () => {
     expect(knockback(ftilt.kbBase, ftilt.kbGrowth, 120)).toBeGreaterThan(knockback(ftilt.kbBase, ftilt.kbGrowth, 10));
 
     const far = (pct: number) => {
-      const s = faceOff();
+      const s = faceOff(1000);
       s.fighters[1].percent = pct;
-      run(s, 15, (i) => (i === 0 ? IN.ATTACK | IN.RIGHT : 0));
+      run(s, TILT_AT + 15, tiltRight);
       run(s, 40);
       return s.fighters[1].x;
     };
@@ -205,9 +209,17 @@ describe('simulazione a piattaforme', () => {
     expect(f.x).toBeGreaterThanOrEqual(MAIN.right + 280);
   });
 
-  it('tenere premuto attacco con una direzione carica uno smash più forte del colpo normale', () => {
-    const tilt = faceOff(900);
-    const evT = run(tilt, 40, (i) => (i === 0 ? IN.ATTACK | IN.RIGHT : 0));
+  it('direzione già tenuta + attacco = colpo normale, anche tenendo premuto a lungo', () => {
+    const s = faceOff(1000);
+    // cammina verso destra, poi attacco tenuto 20 frame: niente smash
+    const ev = run(s, 60, (i) => (i < TILT_AT ? IN.RIGHT : i < TILT_AT + 20 ? IN.RIGHT | IN.ATTACK : 0));
+    const hit = ev.find((e) => e.kind === 'hit')!;
+    expect(hit.moveId).toBe('ftilt');
+  });
+
+  it('colpo secco di direzione + attacco tenuto carica uno smash più forte del colpo normale', () => {
+    const tilt = faceOff(1000);
+    const evT = run(tilt, 40, tiltRight);
     const smash = faceOff(900);
     const evS = run(smash, 90, (i) => (i < 40 ? IN.ATTACK | IN.RIGHT : 0));
     const t = evT.find((e) => e.kind === 'hit')!;

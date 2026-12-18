@@ -57,7 +57,8 @@ export const AIRDODGE_INVULN: [number, number] = [3, 22];
 /** Frame tenendo la direzione prima di passare dalla camminata alla corsa. */
 export const RUN_AFTER = 10;
 /** Frame di attacco tenuto (con una direzione) per trasformare il colpo in un attacco smash. */
-export const SMASH_HOLD = 4;
+/** Smash: attacco premuto entro questi frame da un colpo secco di direzione (stesso frame incluso). */
+export const SMASH_WINDOW = 3;
 export const SMASH_CHARGE_MAX = 60;
 
 // Prese

@@ -4,7 +4,7 @@ import {
   LAUNCH_DECAY, LEDGE_ACT_AFTER, LEDGE_INVULN, LEDGE_MAX_FRAMES, LEDGE_REGRAB_COOLDOWN, MAX_HITSTOP,
   PUMMEL_COOLDOWN, PUMMEL_DAMAGE, PUSH_SPEED, RESPAWN_FRAMES, RESPAWN_INVULN, ROLL_FRAMES, ROLL_INVULN,
   ROLL_SPEED, RUN_AFTER, SHIELD_BREAK_FRAMES, SHIELD_DAMAGE_MULT, SHIELD_DRAIN, SHIELD_DROP_FRAMES,
-  SHIELD_MAX, SHIELD_REGEN, SMASH_CHARGE_MAX, SMASH_HOLD, SPOTDODGE_FRAMES, SPOTDODGE_INVULN, WALK_ACCEL,
+  SHIELD_MAX, SHIELD_REGEN, SMASH_CHARGE_MAX, SMASH_WINDOW, SPOTDODGE_FRAMES, SPOTDODGE_INVULN, WALK_ACCEL,
 } from './constants';
 import { BUFFERED, IN, type FrameInput } from './input';
 import { THROW_SLOTS, chargedDamage, knockback, phaseAt, totalFrames, type MoveData, type MoveSlot } from './moves';
@@ -161,6 +161,8 @@ function recordPresses(f: Fighter, input: FrameInput, frame: number): void {
   const pressed = input & ~f.prevInput;
   for (let b = 0; b < BUFFERED.length; b++) if (pressed & BUFFERED[b]) f.pressFrame[b] = frame;
   if (pressed & IN.DOWN) f.downPressFrame = frame;
+  if (pressed & (IN.LEFT | IN.RIGHT | IN.UP | IN.DOWN)) f.dirPressFrame = frame;
+  if (pressed & IN.ATTACK) f.smashInput = f.dirPressFrame >= 0 && frame - f.dirPressFrame <= SMASH_WINDOW ? 1 : 0;
   f.prevInput = input;
 }
 
@@ -203,8 +205,12 @@ function groundAttack(f: Fighter, input: FrameInput): void {
     tilt = 'ftilt';
   }
   if (!tilt) return startAttack(f, 'jab');
-  setAction(f, 'smashWait');
-  f.move = tilt;
+  // Direzione già tenuta = colpo normale; colpo secco di direzione + attacco = smash (tenendo premuto si carica).
+  if (!f.smashInput) return startAttack(f, tilt);
+  f.smashInput = 0;
+  setAction(f, 'charge');
+  f.move = SMASH_OF[tilt]!;
+  f.charge = 0;
 }
 
 function special(f: Fighter, input: FrameInput): MoveSlot | null {
@@ -310,16 +316,6 @@ function update(s: GameState, idx: number, input: FrameInput): void {
       }
       return;
     }
-
-    case 'smashWait':
-      f.vx = approach(f.vx, 0, GROUND_FRICTION);
-      if (!(input & IN.ATTACK)) return startAttack(f, f.move!);
-      if (f.t > SMASH_HOLD) {
-        f.move = SMASH_OF[f.move!] ?? f.move;
-        setAction(f, 'charge');
-        f.charge = 0;
-      }
-      return;
 
     case 'charge':
       f.vx = approach(f.vx, 0, GROUND_FRICTION);
@@ -706,7 +702,7 @@ function overMain(x: number, hw: number): boolean {
   return x + hw >= MAIN.left && x - hw <= MAIN.right;
 }
 
-const GROUND_ACTIONS: Action[] = ['idle', 'crouch', 'landing', 'shield', 'shieldDrop', 'shieldStun', 'roll', 'spotdodge', 'jumpsquat', 'shieldBreak', 'smashWait', 'charge', 'holding'];
+const GROUND_ACTIONS: Action[] = ['idle', 'crouch', 'landing', 'shield', 'shieldDrop', 'shieldStun', 'roll', 'spotdodge', 'jumpsquat', 'shieldBreak', 'charge', 'holding'];
 
 function physics(f: Fighter): void {
   const st = stats(f);

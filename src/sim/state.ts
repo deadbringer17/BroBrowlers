@@ -9,7 +9,6 @@ export type Action =
   | 'jumpsquat'
   | 'air' // in aria, libero
   | 'attack'
-  | 'smashWait' // attacco con direzione appena premuto: rilasciato = colpo normale, tenuto = smash
   | 'charge' // carica dello smash
   | 'landing' // atterraggio (lag)
   | 'hitstun'
@@ -73,6 +72,10 @@ export interface Fighter {
   pressFrame: number[];
   /** Frame in cui è stato premuto GIÙ l'ultima volta (per scendere dalle piattaforme). */
   downPressFrame: number;
+  /** Frame dell'ultima pressione di una direzione qualsiasi (per distinguere smash e colpo normale). */
+  dirPressFrame: number;
+  /** 1 se l'ultimo ATTACK è arrivato insieme a un colpo secco di direzione (= smash), altrimenti 0. */
+  smashInput: number;
   /** Piattaforma morbida da ignorare (si sta scendendo), -1 = nessuna. */
   dropThrough: number;
 }
@@ -107,7 +110,7 @@ export function createFighter(i: number, kind = i % 2): Fighter {
     percent: 0, stocks: STOCKS, hitstop: 0, jumpsLeft: fighterDef(kind).stats.airJumps, upSpecialUsed: false,
     sideSpecialUsed: false, fastFalling: false, shortHop: false, runFrames: 0, shield: SHIELD_MAX, invuln: 0,
     lastHitBy: -1, holding: -1, heldBy: -1, ledge: -1, ledgeCooldown: 0,
-    prevInput: 0, pressFrame: [-1, -1, -1, -1], downPressFrame: -1, dropThrough: -1,
+    prevInput: 0, pressFrame: [-1, -1, -1, -1], downPressFrame: -1, dirPressFrame: -1, smashInput: 0, dropThrough: -1,
   };
 }
 

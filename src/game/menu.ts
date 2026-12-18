@@ -57,7 +57,7 @@ export class Menu {
          <li><b>Più colpi prendi, più voli lontano.</b> La percentuale sale a ogni colpo.</li>
          <li><b>Esci dallo schermo e perdi una vita.</b> Ne hai 3: vince chi resta.</li>
          <li><b>A</b> attacca: da fermo (premi più volte per la combo), avanti, su, giù, in corsa e in aria.</li>
-         <li><b>Tieni premuto A</b> con una direzione: carichi un attacco smash, il più forte.</li>
+         <li><b>Scatta la direzione e premi A insieme</b>: attacco smash, il più forte (tieni A per caricarlo). Direzione già tenuta + A: colpo normale.</li>
          <li><b>B</b> speciale: da fermo, avanti, giù, e <b>su per risalire</b>. Ogni lottatore ha le sue.</li>
          <li><b>Scudo + A</b>: presa. Poi una direzione per lanciare, A per colpire chi tieni.</li>
          <li><b>Salto</b> in aria (Fang ne ha due). <b>Scudo</b>: para; con una direzione fai la capriola.</li>

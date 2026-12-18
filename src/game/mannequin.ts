@@ -131,9 +131,6 @@ export class Mannequin {
         blend = Math.max(blend, 0.5);
         break;
       }
-      case 'smashWait':
-        set(this.state('charge'));
-        break;
       case 'crouch':
         set(this.state('crouch'));
         break;

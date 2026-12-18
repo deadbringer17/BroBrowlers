@@ -52,7 +52,8 @@ modellato nella posa di riposo. Niente codice: il gioco muove i pezzi con le pos
 ## Mosse
 
 - **Attacco** da fermo (premuto più volte = combo), avanti, su, giù, in corsa e in aria (5 aeree).
-- **Tieni premuto attacco** con una direzione: attacco smash caricato (fino a +40% di danno).
+- **Direzione già tenuta + attacco**: colpo normale (avanti, su, giù).
+- **Colpo secco di direzione insieme ad attacco**: attacco smash; tenendo premuto attacco si carica (fino a +40% di danno).
 - **Speciale**: da fermo, di lato, giù, su (recupero). Proiettili, cariche, contrattacco, picchiate.
 - **Scudo + attacco**: presa. Attacco colpisce chi tieni, una direzione lo lancia (4 lanci).
 - **Bordo**: cadendo vicino ci si aggrappa. Su = risali, salto, attacco, scudo = rotola, giù = lasciati cadere.
