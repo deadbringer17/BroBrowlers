@@ -17,6 +17,18 @@ const SPEED = 3.2;
 const TURN = 12;
 
 export class Walker {
+  pose(dt: number, move: Fighter['move'], frame: number, action: Fighter['action'], moving: boolean, vy = 0): void {
+    const diff = this.heading - this.group.rotation.y;
+    this.group.rotation.y += Math.atan2(Math.sin(diff), Math.cos(diff)) * (move ? 1 : Math.min(1, dt * TURN));
+    this.man.setFlash(action === 'hitstun' ? 0xff753a : null, 0.6);
+    this.f.action = move ? 'attack' : action;
+    this.f.move = move;
+    this.f.t = frame;
+    this.f.vy = Math.round(vy * 1000);
+    this.f.vx = moving ? fighterDef(this.f.kind).stats.run : 0;
+    this.man.update(this.f, dt);
+  }
+
   readonly group = new THREE.Group();
   hex: Hex;
   private man: Mannequin;
@@ -74,13 +86,6 @@ export class Walker {
         this.group.position.z += (dz / d) * stepLen;
       }
     }
-    // rotazione morbida lungo l'arco più corto
-    let diff = this.heading - this.group.rotation.y;
-    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    this.group.rotation.y += diff * Math.min(1, dt * TURN);
-
-    this.f.action = 'idle';
-    this.f.vx = this.queue.length ? fighterDef(this.f.kind).stats.run : 0;
-    this.man.update(this.f, dt);
+    this.pose(dt, null, 0, 'idle', this.moving);
   }
 }

@@ -1,4 +1,23 @@
-# Bro Browlers
+# Arena · Cascate di Giada
+
+Con `npm run dev` apri la pagina iniziale e scegli Emberback o Fang. In Duello vince chi esaurisce la vita del rivale. In Allenamento libero la CPU rimane ferma. Dal menu puoi anche aprire la [scacchiera esplorabile](arena.html) e il [gioco classico](classic.html).
+
+| Azione | Tastiera | Touch |
+| --- | --- | --- |
+| Movimento | WASD o clic su una casella | Joystick o tocco sulla griglia |
+| Attacco rapido | J | Artiglio o Morso |
+| Proiettile, 24 energia | K | Soffio o Ululato |
+| Attacco in corsa, 36 energia | L | Carica o Balzo |
+| Salta | Spazio | Salta |
+| Aggrappati a una roccia o a un albero | F | Presa |
+| Ruota la visuale | Q / E | Frecce curve |
+| Pausa | Esc | II |
+
+La mira si fissa sul rivale all'inizio dell'attacco. Schiva quando vedi il cerchio restringersi. Salta dopo la presa per salire sul rilievo. Le rocce offrono copertura, due cariche spezzano il ponte e il guado rallenta il passo.
+
+La logica del duello in `src/duel/match.ts` usa passi di 1/60 s e coordinate 3D in metri. Riutilizza la griglia, i percorsi e le pose della scacchiera e le hitbox degli attacchi del gioco classico. Per generare il solo duello offline con modelli incorporati, esegui `node scripts/duel-offline.mjs` dopo la build e apri `dist/Arena.html`.
+
+## Bro Browlers · Classico
 
 Picchiaduro a piattaforme da browser, 1 contro 1. Butta l'avversario fuori dallo schermo:
 più danni ha preso (la percentuale), più vola lontano. Tre vite a testa.
