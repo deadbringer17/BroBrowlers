@@ -5,7 +5,7 @@ export default defineConfig({
   base: './',
   build: {
     chunkSizeWarningLimit: 1000,
-    // due pagine: il picchiaduro (index.html) e la nuova arena esagonale (arena.html)
-    rollupOptions: { input: { main: 'index.html', arena: 'arena.html' } },
+    // Duello, picchiaduro originale e scacchiera esplorabile
+    rollupOptions: { input: { main: 'index.html', classic: 'classic.html', arena: 'arena.html' } },
   },
 });
