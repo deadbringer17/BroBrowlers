@@ -1,0 +1,298 @@
+{
+  "rig": "chibi",
+  "body": {
+    "halfWidth": 300,
+    "height": 1500,
+    "crouchHeight": 1100
+  },
+  "bones": [
+    {
+      "name": "hips",
+      "parent": null,
+      "joint": [
+        0,
+        360,
+        0
+      ],
+      "end": [
+        0,
+        470,
+        0
+      ]
+    },
+    {
+      "name": "spine",
+      "parent": "hips",
+      "joint": [
+        0,
+        470,
+        0
+      ],
+      "end": [
+        0,
+        580,
+        0
+      ]
+    },
+    {
+      "name": "chest",
+      "parent": "spine",
+      "joint": [
+        0,
+        580,
+        0
+      ],
+      "end": [
+        0,
+        780,
+        0
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "chest",
+      "joint": [
+        0,
+        870,
+        0
+      ],
+      "end": [
+        0,
+        1390,
+        110
+      ]
+    },
+    {
+      "name": "upperArmL",
+      "parent": "chest",
+      "joint": [
+        200,
+        725,
+        0
+      ],
+      "end": [
+        300,
+        620,
+        50
+      ]
+    },
+    {
+      "name": "foreArmL",
+      "parent": "upperArmL",
+      "joint": [
+        300,
+        620,
+        50
+      ],
+      "end": [
+        360,
+        560,
+        115
+      ]
+    },
+    {
+      "name": "handL",
+      "parent": "foreArmL",
+      "joint": [
+        360,
+        560,
+        115
+      ],
+      "end": [
+        360,
+        475,
+        145
+      ]
+    },
+    {
+      "name": "upperArmR",
+      "parent": "chest",
+      "joint": [
+        -200,
+        725,
+        0
+      ],
+      "end": [
+        -300,
+        620,
+        50
+      ]
+    },
+    {
+      "name": "foreArmR",
+      "parent": "upperArmR",
+      "joint": [
+        -300,
+        620,
+        50
+      ],
+      "end": [
+        -360,
+        560,
+        115
+      ]
+    },
+    {
+      "name": "handR",
+      "parent": "foreArmR",
+      "joint": [
+        -360,
+        560,
+        115
+      ],
+      "end": [
+        -360,
+        475,
+        145
+      ]
+    },
+    {
+      "name": "thighL",
+      "parent": "hips",
+      "joint": [
+        190,
+        350,
+        -70
+      ],
+      "end": [
+        190,
+        220,
+        5
+      ]
+    },
+    {
+      "name": "shinL",
+      "parent": "thighL",
+      "joint": [
+        190,
+        220,
+        5
+      ],
+      "end": [
+        190,
+        105,
+        -60
+      ]
+    },
+    {
+      "name": "footL",
+      "parent": "shinL",
+      "joint": [
+        190,
+        105,
+        -60
+      ],
+      "end": [
+        190,
+        40,
+        185
+      ]
+    },
+    {
+      "name": "thighR",
+      "parent": "hips",
+      "joint": [
+        -190,
+        350,
+        -70
+      ],
+      "end": [
+        -190,
+        220,
+        5
+      ]
+    },
+    {
+      "name": "shinR",
+      "parent": "thighR",
+      "joint": [
+        -190,
+        220,
+        5
+      ],
+      "end": [
+        -190,
+        105,
+        -60
+      ]
+    },
+    {
+      "name": "footR",
+      "parent": "shinR",
+      "joint": [
+        -190,
+        105,
+        -60
+      ],
+      "end": [
+        -190,
+        40,
+        185
+      ]
+    },
+    {
+      "name": "tail1",
+      "parent": "hips",
+      "joint": [
+        0,
+        360,
+        -180
+      ],
+      "end": [
+        0,
+        380,
+        -510
+      ]
+    },
+    {
+      "name": "tail2",
+      "parent": "tail1",
+      "joint": [
+        0,
+        380,
+        -510
+      ],
+      "end": [
+        0,
+        585,
+        -840
+      ]
+    }
+  ],
+  "animations": [
+    "jab",
+    "jab2",
+    "jab3",
+    "midPunch",
+    "lowKick",
+    "heavyKick",
+    "upper",
+    "backKick",
+    "stomp",
+    "haymaker",
+    "overhead",
+    "splitKick",
+    "flyingKick",
+    "spinKick",
+    "palmBlast",
+    "shoulderCharge",
+    "risingFist",
+    "counter",
+    "counterStrike",
+    "diveKick",
+    "grab",
+    "throwF",
+    "throwB",
+    "throwU",
+    "throwD",
+    "claw",
+    "fireBreath",
+    "emberRush",
+    "flareRise",
+    "headbutt",
+    "skullBash",
+    "hornUp",
+    "tailWhip",
+    "tailSpin"
+  ]
+}

@@ -1,0 +1,290 @@
+{
+  "rig": "saurian",
+  "body": {
+    "halfWidth": 420,
+    "height": 1750,
+    "crouchHeight": 1250
+  },
+  "bones": [
+    {
+      "name": "hips",
+      "parent": null,
+      "joint": [
+        0,
+        1000,
+        0
+      ],
+      "end": [
+        0,
+        1080,
+        60
+      ]
+    },
+    {
+      "name": "torso",
+      "parent": "hips",
+      "joint": [
+        0,
+        1080,
+        60
+      ],
+      "end": [
+        0,
+        1230,
+        360
+      ]
+    },
+    {
+      "name": "chest",
+      "parent": "torso",
+      "joint": [
+        0,
+        1230,
+        360
+      ],
+      "end": [
+        0,
+        1310,
+        560
+      ]
+    },
+    {
+      "name": "neck",
+      "parent": "chest",
+      "joint": [
+        0,
+        1310,
+        560
+      ],
+      "end": [
+        0,
+        1540,
+        680
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "neck",
+      "joint": [
+        0,
+        1540,
+        680
+      ],
+      "end": [
+        0,
+        1520,
+        1040
+      ]
+    },
+    {
+      "name": "jaw",
+      "parent": "head",
+      "joint": [
+        0,
+        1450,
+        720
+      ],
+      "end": [
+        0,
+        1440,
+        1020
+      ]
+    },
+    {
+      "name": "tail1",
+      "parent": "hips",
+      "joint": [
+        0,
+        1030,
+        -120
+      ],
+      "end": [
+        0,
+        990,
+        -500
+      ]
+    },
+    {
+      "name": "tail2",
+      "parent": "tail1",
+      "joint": [
+        0,
+        990,
+        -500
+      ],
+      "end": [
+        0,
+        930,
+        -830
+      ]
+    },
+    {
+      "name": "tail3",
+      "parent": "tail2",
+      "joint": [
+        0,
+        930,
+        -830
+      ],
+      "end": [
+        0,
+        880,
+        -1130
+      ]
+    },
+    {
+      "name": "armL",
+      "parent": "chest",
+      "joint": [
+        171,
+        1150,
+        480
+      ],
+      "end": [
+        171,
+        970,
+        560
+      ]
+    },
+    {
+      "name": "clawL",
+      "parent": "armL",
+      "joint": [
+        171,
+        970,
+        560
+      ],
+      "end": [
+        171,
+        860,
+        670
+      ]
+    },
+    {
+      "name": "thighL",
+      "parent": "hips",
+      "joint": [
+        190,
+        960,
+        40
+      ],
+      "end": [
+        190,
+        540,
+        160
+      ]
+    },
+    {
+      "name": "shinL",
+      "parent": "thighL",
+      "joint": [
+        190,
+        540,
+        160
+      ],
+      "end": [
+        190,
+        90,
+        0
+      ]
+    },
+    {
+      "name": "footL",
+      "parent": "shinL",
+      "joint": [
+        190,
+        90,
+        0
+      ],
+      "end": [
+        190,
+        10,
+        260
+      ]
+    },
+    {
+      "name": "armR",
+      "parent": "chest",
+      "joint": [
+        -171,
+        1150,
+        480
+      ],
+      "end": [
+        -171,
+        970,
+        560
+      ]
+    },
+    {
+      "name": "clawR",
+      "parent": "armR",
+      "joint": [
+        -171,
+        970,
+        560
+      ],
+      "end": [
+        -171,
+        860,
+        670
+      ]
+    },
+    {
+      "name": "thighR",
+      "parent": "hips",
+      "joint": [
+        -190,
+        960,
+        40
+      ],
+      "end": [
+        -190,
+        540,
+        160
+      ]
+    },
+    {
+      "name": "shinR",
+      "parent": "thighR",
+      "joint": [
+        -190,
+        540,
+        160
+      ],
+      "end": [
+        -190,
+        90,
+        0
+      ]
+    },
+    {
+      "name": "footR",
+      "parent": "shinR",
+      "joint": [
+        -190,
+        90,
+        0
+      ],
+      "end": [
+        -190,
+        10,
+        260
+      ]
+    }
+  ],
+  "animations": [
+    "bite",
+    "chomp",
+    "headToss",
+    "stompLow",
+    "tailSwipe",
+    "tailSpin",
+    "lungeRam",
+    "stompBoth",
+    "leapSpin",
+    "roar",
+    "grab",
+    "tossF"
+  ]
+}
