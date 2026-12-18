@@ -1,23 +1,25 @@
 [
  {
   "name": "hips",
+  "parent": null,
   "joint": [
    0,
-   300,
+   360,
    0
   ],
   "end": [
    0,
-   410,
+   470,
    0
   ],
   "radius": 190
  },
  {
   "name": "spine",
+  "parent": "hips",
   "joint": [
    0,
-   410,
+   470,
    0
   ],
   "end": [
@@ -29,6 +31,7 @@
  },
  {
   "name": "chest",
+  "parent": "spine",
   "joint": [
    0,
    580,
@@ -43,211 +46,226 @@
  },
  {
   "name": "head",
+  "parent": "chest",
   "joint": [
    0,
-   910,
+   870,
    0
   ],
   "end": [
    0,
-   1430,
-   0
+   1390,
+   110
   ],
   "radius": 260
  },
  {
   "name": "upperArmL",
+  "parent": "chest",
   "joint": [
    200,
-   730,
+   725,
    0
   ],
   "end": [
-   200,
-   570,
-   0
+   300,
+   620,
+   50
   ],
   "radius": 60
  },
  {
   "name": "foreArmL",
+  "parent": "upperArmL",
   "joint": [
-   200,
-   570,
-   0
+   300,
+   620,
+   50
   ],
   "end": [
-   200,
-   430,
-   0
+   360,
+   560,
+   115
   ],
   "radius": 50
  },
  {
   "name": "handL",
+  "parent": "foreArmL",
   "joint": [
-   200,
-   430,
-   0
+   360,
+   560,
+   115
   ],
   "end": [
-   200,
    360,
-   0
+   475,
+   145
   ],
   "radius": 55
  },
  {
   "name": "upperArmR",
+  "parent": "chest",
   "joint": [
    -200,
-   730,
+   725,
    0
   ],
   "end": [
-   -200,
-   570,
-   0
+   -300,
+   620,
+   50
   ],
   "radius": 60
  },
  {
   "name": "foreArmR",
+  "parent": "upperArmR",
   "joint": [
-   -200,
-   570,
-   0
+   -300,
+   620,
+   50
   ],
   "end": [
-   -200,
-   430,
-   0
+   -360,
+   560,
+   115
   ],
   "radius": 50
  },
  {
   "name": "handR",
+  "parent": "foreArmR",
   "joint": [
-   -200,
-   430,
-   0
+   -360,
+   560,
+   115
   ],
   "end": [
-   -200,
-   360,
-   0
+   -360,
+   475,
+   145
   ],
   "radius": 55
  },
  {
   "name": "thighL",
+  "parent": "hips",
   "joint": [
-   150,
-   260,
-   0
+   190,
+   350,
+   -70
   ],
   "end": [
-   150,
-   120,
-   0
+   190,
+   220,
+   5
   ],
   "radius": 85
  },
  {
   "name": "shinL",
+  "parent": "thighL",
   "joint": [
-   150,
-   120,
-   0
+   190,
+   220,
+   5
   ],
   "end": [
-   150,
-   10,
-   0
+   190,
+   105,
+   -60
   ],
   "radius": 70
  },
  {
   "name": "footL",
+  "parent": "shinL",
   "joint": [
-   150,
-   10,
-   0
+   190,
+   105,
+   -60
   ],
   "end": [
-   150,
-   -10,
-   120
+   190,
+   40,
+   185
   ],
   "radius": 55
  },
  {
   "name": "thighR",
+  "parent": "hips",
   "joint": [
-   -150,
-   260,
-   0
+   -190,
+   350,
+   -70
   ],
   "end": [
-   -150,
-   120,
-   0
+   -190,
+   220,
+   5
   ],
   "radius": 85
  },
  {
   "name": "shinR",
+  "parent": "thighR",
   "joint": [
-   -150,
-   120,
-   0
+   -190,
+   220,
+   5
   ],
   "end": [
-   -150,
-   10,
-   0
+   -190,
+   105,
+   -60
   ],
   "radius": 70
  },
  {
   "name": "footR",
+  "parent": "shinR",
   "joint": [
-   -150,
-   10,
-   0
+   -190,
+   105,
+   -60
   ],
   "end": [
-   -150,
-   -10,
-   120
+   -190,
+   40,
+   185
   ],
   "radius": 55
  },
  {
   "name": "tail1",
+  "parent": "hips",
   "joint": [
    0,
-   300,
+   360,
    -180
   ],
   "end": [
    0,
-   340,
-   -480
+   380,
+   -510
   ],
   "radius": 90
  },
  {
   "name": "tail2",
+  "parent": "tail1",
   "joint": [
    0,
-   340,
-   -480
+   380,
+   -510
   ],
   "end": [
    0,
-   490,
-   -740
+   585,
+   -840
   ],
   "radius": 70
  }

@@ -7,8 +7,7 @@ Passi:
 1. alleggerisce la mesh (i modelli Meshy hanno centinaia di migliaia di triangoli: troppo per un telefono);
 2. la scala all'altezza del lottatore, piedi a terra, centrata;
 3. la colora (colori per vertice, regole per zone: corpo, pancia, cresta e spine, punta della coda, artigli);
-4. la divide in un pezzo per osso della corporatura, chiamato come l'osso, origine sul giunto
-   (come i lottatori fatti in Blender: il gioco li muove con le stesse animazioni).
+4. lega la pelle alle ossa della corporatura con al massimo quattro influenze per vertice.
 Poi comprimere: `npm run models:compress` (meshopt, circa 4 volte più piccolo; il gioco lo decodifica da solo).
 """
 import math
@@ -25,7 +24,7 @@ from fighters import E, J, OUT_DIR, load_rig  # noqa: E402
 
 # Abbastanza triangoli da restare fedeli alla forma di Meshy (a distanza di gioco non si vede differenza),
 # pochi abbastanza per un telefono. Il file poi si comprime con meshopt (scripts/optimize-model.ts).
-TARGET_TRIS = 90000
+TARGET_TRIS = 45000
 
 
 def srgb(h):
@@ -76,13 +75,7 @@ def paint(me, H):
         cav[v.index] = acc / n if n else 0.0
 
     # occhi (fessure sotto le sopracciglia) e narici: posizioni misurate sul modello di Meshy
-    eye_z, eye_x = 0.80 * H, 0.06 * H
-    nose_z, nose_x = 0.715 * H, 0.055 * H
-    face_front = {}
-    for side in (-1, 1):
-        cand = [v for v in verts if abs(v.co.x - side * eye_x) < 0.04 * H and abs(v.co.z - eye_z) < 0.04 * H]
-        face_front[side] = min((v.co.y for v in cand), default=ymin)
-
+    nose_z, nose_x = 0.68 * H, 0.04 * H
     # punta dei piedi (artigli) e punta delle mani: le parti più avanti / più in basso
     foot_front = min((v.co.y for v in verts if v.co.z < 0.07 * H), default=ymin)
     arm = [v for v in verts if 0.3 * H < v.co.z < 0.62 * H]
@@ -99,7 +92,7 @@ def paint(me, H):
         fixed_glow = False
         c = mixc(BODY, BODY_TOP, 0.6 * max(0.0, n.z) + 0.5 * max(0.0, n.y))
         # pancia e gola: davanti, al centro
-        if n.y < -0.35 and 0.18 < h < 0.66 and abs(p.x) < 0.16 * H:
+        if 0.17 < h < 0.64 and p.y < -0.035 * H and abs(p.x) < H * (0.105 - 0.05 * h):
             c = BELLY
         # spine sulla schiena e cresta: in mezzo, sporgenti all'indietro o in alto
         spine_line = abs(p.x) < 0.07 * H
@@ -109,10 +102,10 @@ def paint(me, H):
                 c = LAVA
                 fixed_glow = True
         # coda: fiamma verso la punta
-        if back > 0.82:
-            c = mixc(FLAME_BASE, FLAME, (back - 0.82) / 0.12)
+        if back > 0.77 and h < 0.56:
+            c = mixc(FLAME_BASE, FLAME, (h - .32) / .16)
         # artigli: in fondo davanti ai piedi, e punte delle mani
-        if h < 0.07 and p.y < foot_front + 0.07 * H and n.y < 0.3:
+        if h < 0.07 and p.y < foot_front + 0.048 * H and n.y < 0.3:
             c = CLAW
         elif h < 0.015:
             c = SOLE
@@ -122,21 +115,25 @@ def paint(me, H):
         # narici scure
         for side in (-1, 1):
             r = ((p.x - side * nose_x) / (0.03 * H)) ** 2 + ((p.z - nose_z) / (0.025 * H)) ** 2
-            if r < 1 and n.y < -0.2:
+            if r < 1 and p.y < ymin + .04 * H:
                 c = mixc(SOLE, c, r)
         fixed = False
-        # occhi: fessura gialla inclinata (sguardo deciso) con pupilla verticale
-        for side in (-1, 1):
-            dx = p.x - side * eye_x
-            dz = p.z - (eye_z + side * dx * 0.0 - abs(dx) * 0.0) + dx * side * 0.35
-            r = (dx / (0.034 * H)) ** 2 + (dz / (0.017 * H)) ** 2
-            if r < 1 and p.y < face_front[side] + 0.06 * H and n.y < 0.1:
-                c = PUPIL if abs(dx) < 0.009 * H else EYE
+        # Proiezione obliqua sulle orbite, visibile anche di profilo.
+        u = (abs(p.x) + p.y) / (1.414 * H) + .023
+        z = h - .775 - .42 * u
+        if p.y < -.09 * H and abs(p.x) > .066 * H:
+            r = (u / .049)**2 + (z / .031)**2
+            if r < 1.25:
+                c = PUPIL
+                if r < .88 and abs(u + .007) > .009:
+                    c = mixc(EYE, srgb(0xffdf63), .5 - z * 16)
+                if (u + .019)**2 + (z - .011)**2 < .000055:
+                    c = [1, 1, .9]
                 fixed = True
         # ombre nelle pieghe, luce leggera sui bordi
         k = 1.0 - max(0.0, cav[v.index]) * 2.2 + max(0.0, -cav[v.index]) * 0.4
         k = max(0.35, min(1.15, k))
-        if fixed_glow:
+        if fixed_glow or fixed:
             k = 1.0  # la lava non va in ombra
         colors[v.index] = [x * k for x in c]
         if fixed:
@@ -247,24 +244,71 @@ def main():
     for b in bones:
         eb = arm_data.edit_bones.new(b)
         a, e, _ = segs[b]
+        if parent := REST[b].get("parent"):
+            eb.parent = arm_data.edit_bones[parent]
         eb.head = a
         eb.tail = e if (e - a).length > 1e-4 else a + Vector((0, 0, 0.02))
     bpy.ops.object.mode_set(mode="OBJECT")
+    arm.show_in_front = True
+    arm_data.display_type = "STICK"
 
     groups = {b: me.vertex_groups.new(name=b) for b in bones}
-    sigma = 0.035 * H
+    weights = []
+    sigma = 0.025 * H
     for v in me.data.vertices:
-        d = sorted((seg_dist(v.co, a, e) - r * 0.6, b) for b, (a, e, r) in segs.items())[:4]
+        x, y, z = v.co / H
+        candidates = bones
+        if rig == "chibi":
+            # Evita che le dita trascinino la pancia o che la coda segua i talloni.
+            side = "L" if x > 0 else "R"
+            candidates = ["hips", "spine", "chest", "head"]
+            if y > .38:
+                candidates = ["tail2"]
+            elif z > .59:
+                candidates = ["head"]
+            elif y > .24:
+                candidates = ["tail1", "tail2"]
+            elif z < .26 and abs(x) > .065:
+                candidates = [b + side for b in ("thigh", "shin", "foot")]
+                if z > .17:
+                    candidates.append("hips")
+            elif abs(x) > .12 and .26 <= z < .54:
+                candidates += [b + side for b in ("upperArm", "foreArm", "hand")]
+            elif y > .08 and z < .35:
+                candidates += ["tail1", "tail2"]
+        d = sorted((seg_dist(v.co, a, e) - r * .6, b)
+                   for b in candidates for a, e, r in [segs[b]])[:4]
         w = [(math.exp(-(di - d[0][0]) / sigma), b) for di, b in d]
-        w = [(x, b) for x, b in w if x > 0.02]
-        tot = sum(x for x, _ in w)
-        for x, b in w:
-            groups[b].add([v.index], x / tot, "REPLACE")
+        tot = sum(x for x, _ in w if x > .02)
+        weights.append({b: x / tot for x, b in w if x > .02})
+
+    # Sfumatura lungo la superficie, senza saltare tra parti vicine ma separate.
+    neighbors = [[] for _ in weights]
+    for edge in me.data.edges:
+        i, j = edge.vertices
+        neighbors[i].append(j)
+        neighbors[j].append(i)
+    for _ in range(5):
+        smooth = []
+        for i, adj in enumerate(neighbors):
+            acc = dict(weights[i])
+            for j in adj:
+                for b, w in weights[j].items():
+                    acc[b] = acc.get(b, 0) + w / len(adj)
+            best = sorted(acc.items(), key=lambda pair: -pair[1])[:4]
+            total = sum(w for _, w in best)
+            smooth.append({b: w / total for b, w in best})
+        weights = smooth
+    for i, influences in enumerate(weights):
+        for b, w in influences.items():
+            groups[b].add([i], w, "REPLACE")
     me.parent = arm
     mod = me.modifiers.new("arm", "ARMATURE")
     mod.object = arm
     print("pelle con", len(bones), "ossa,", len(me.data.vertices), "vertici")
 
+    if os.getenv("BRO_BLEND"):
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.environ["BRO_BLEND"]))
     out = os.path.join(OUT_DIR, f"{fid}.glb")
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=False, export_apply=False, export_skins=True, export_yup=True)

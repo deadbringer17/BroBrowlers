@@ -158,7 +158,7 @@ export const ROSTER: FighterDef[] = [
   }),
   // Draghetto (modello di Salvatore fatto con Meshy): leggero, tre salti, testate e colpi di coda, palla di fuoco.
   def('ember', 'Emberback', 'chibi', { weight: 78, walk: 130, run: 215, airMax: 122, airAccel: 10, fullHop: 300, shortHop: 200, doubleJump: 270, airJumps: 2, gravity: 10, maxFall: 175, fastFall: 270 }, {
-    jab: m('jab', 'Zampata', 2, 18, 10, 'low'),
+    jab: m('claw', 'Artiglio di brace', 2, 18, 10, 'low'),
     jab2: m('jab2', 'Doppia zampata', 2, 20, 10, 'low'),
     jab3: m('headbutt', 'Testata finale', 5, 45, 65, 'mid'),
     ftilt: m('headbutt', 'Testata', 8, 45, 100, 'mid'),
@@ -173,9 +173,9 @@ export const ROSTER: FighterDef[] = [
     bair: m('tailWhip', 'Frustata di coda', 12, 50, 115, 'back'),
     uair: m('hornUp', 'Cresta al cielo', 8, 40, 100, 'up'),
     dair: m('stomp', 'Pestone', 10, 35, 90, 'spike'),
-    neutralB: m('palmBlast', 'Palla di fuoco', 7, 40, 50, 'mid', { special: { kind: 'projectile', speed: 120, life: 40, radius: 200, height: 800, gravity: 2 } }),
-    sideB: m('headbutt', 'Razzo di brace', 10, 55, 90, 'mid', { special: { kind: 'lunge', speed: 230, hover: true } }),
-    upB: m('hornUp', 'Ali di brace', 6, 50, 60, 'up', { special: { kind: 'recovery', lift: 360, drift: 90 } }),
+    neutralB: m('fireBreath', 'Soffio di fuoco', 7, 40, 50, 'mid', { special: { kind: 'projectile', speed: 120, life: 40, radius: 200, height: 940, gravity: 2 } }),
+    sideB: m('emberRush', 'Razzo di brace', 10, 55, 90, 'mid', { special: { kind: 'lunge', speed: 230, hover: true } }),
+    upB: m('flareRise', 'Ascesa di fuoco', 6, 50, 60, 'up', { special: { kind: 'recovery', lift: 360, drift: 90 } }),
     downB: m('diveKick', 'Meteora', 10, 45, 85, 'diag', { special: { kind: 'pound', speed: 250 } }),
     counterHit: m('counterStrike', 'Contro-testata', 8, 50, 90, 'mid'),
     grab: m('grab', 'Presa', 0, 0, 0, 'mid'),

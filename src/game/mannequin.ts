@@ -241,7 +241,12 @@ export class Mannequin {
     for (const b of this.rig.bones) {
       const from = this.pose[b.name] ?? [0, 0, 0];
       const to = target[b.name] ?? [0, 0, 0];
-      this.pose[b.name] = [0, 1, 2].map((i) => from[i] + (to[i] - from[i]) * blend) as Vec3;
+      // Dopo una trottola, raccorda la posa per la via breve anche se il colpo viene interrotto.
+      this.pose[b.name] = [0, 1, 2].map((i) => {
+        if (blend === 1) return to[i];
+        const delta = to[i] - from[i];
+        return from[i] + (delta - 360 * Math.round(delta / 360)) * blend;
+      }) as Vec3;
     }
     this.root = [0, 1, 2].map((i) => this.root[i] + (root[i] - this.root[i]) * blend) as Vec3;
 
