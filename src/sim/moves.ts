@@ -98,6 +98,9 @@ export function chargedDamage(damage: number, charge: number): number {
  * Knockback (mm/frame) su un bersaglio che, dopo il colpo, ha `percent`%.
  * Più pesante il bersaglio, meno vola (peso 100 = medio).
  */
+/** I valori kbBase/kbGrowth dei dati sono "piccoli": la velocità di lancio vera è × KB_SCALE / 10. */
+export const KB_SCALE = 20;
+
 export function knockback(kbBase: number, kbGrowth: number, percent: number, weight = 100): number {
-  return Math.trunc(((kbBase + Math.trunc((percent * kbGrowth) / 100)) * 100) / weight);
+  return Math.trunc(((kbBase + Math.trunc((percent * kbGrowth) / 100)) * KB_SCALE * 10) / weight);
 }

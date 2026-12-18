@@ -48,7 +48,17 @@ describe('corporature e hitbox cotte', () => {
       const label = (id: string) => `${f.id}/${id}`;
       for (const id of ['jab', 'ftilt', 'fair', 'fsmash', 'dashAttack'] as const) expect(Math.max(...at(id).map((b) => b.z)), label(id)).toBeGreaterThan(front);
       expect(Math.min(...at('bair').map((b) => b.z)), label('bair')).toBeLessThan(-front);
-      for (const id of ['utilt', 'uair', 'usmash', 'upB'] as const) expect(Math.max(...at(id).map((b) => b.y)), label(id)).toBeGreaterThan(f.body.height);
+      // i colpi in alto possono partire davanti (arco), ma durante la fase attiva arrivano sopra la testa
+      const activeMaxY = (id: MoveSlot) => {
+        const m = f.moves[id];
+        let y = -Infinity;
+        for (let t = m.startup - 1; t < m.startup - 1 + m.active; t++) {
+          const row = m.hitboxes[t];
+          for (let i = 1; i < row.length; i += 4) y = Math.max(y, row[i + 1]);
+        }
+        return y;
+      };
+      for (const id of ['utilt', 'uair', 'usmash', 'upB'] as const) expect(activeMaxY(id), label(id)).toBeGreaterThan(f.body.height);
       expect(Math.min(...at('dair').map((b) => b.y)), label('dair')).toBeLessThan(400);
       expect(Math.min(...at('dtilt').map((b) => b.y)), label('dtilt')).toBeLessThan(450);
       expect(at('grab').length, label('grab')).toBeGreaterThan(0);

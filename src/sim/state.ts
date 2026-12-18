@@ -23,7 +23,8 @@ export type Action =
   | 'ledge' // appeso al bordo
   | 'holding' // tiene l'avversario in una presa
   | 'held' // preso dall'avversario
-  | 'dead'; // fuori dallo schermo, in attesa di rientrare
+  | 'dead' // fuori dallo schermo, in attesa di rientrare
+  | 'respawn'; // sulla piattaforma di rientro: invulnerabile, scende appena si muove
 
 export interface Fighter {
   /** Indice nel ROSTER (quale lottatore). */

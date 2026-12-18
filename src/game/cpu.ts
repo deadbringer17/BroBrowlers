@@ -74,7 +74,7 @@ export class Cpu {
       this.planFrames = 0;
       if (f.action === 'air' && f.vy < 0) {
         if (f.jumpsLeft > 0 && !(f.prevInput & IN.JUMP)) return dir | IN.JUMP;
-        const far = Math.min(Math.abs(f.x - MAIN.left), Math.abs(f.x - MAIN.right)) > 2200;
+        const far = Math.min(Math.abs(f.x - MAIN.left), Math.abs(f.x - MAIN.right)) > 3500;
         if (!f.sideSpecialUsed && far && f.y > -600 && !under && !(f.prevInput & IN.SPECIAL)) return dir | IN.SPECIAL;
         if (!f.upSpecialUsed && f.jumpsLeft === 0 && f.y < 1500 && !(f.prevInput & IN.SPECIAL)) return dir | IN.UP | IN.SPECIAL;
       }

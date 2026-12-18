@@ -14,20 +14,25 @@ export interface SoftPlatform {
   y: number;
 }
 
-export const MAIN: Solid = { left: -4200, right: 4200, top: 0, bottom: -1600 };
+/**
+ * Proporzioni del genere: la piattaforma principale è larga circa 8 lottatori in piedi,
+ * le zone di esplosione stanno lontane (quasi 3 volte la mezza larghezza dello stage).
+ */
+export const MAIN: Solid = { left: -7560, right: 7560, top: 0, bottom: -2880 };
 
 export const PLATFORMS: SoftPlatform[] = [
-  { left: -2700, right: -1100, y: 1500 },
-  { left: 1100, right: 2700, y: 1500 },
-  { left: -800, right: 800, y: 2900 },
+  { left: -4860, right: -1980, y: 2700 },
+  { left: 1980, right: 4860, y: 2700 },
+  { left: -1440, right: 1440, y: 5220 },
 ];
 
-export const BLAST = { left: -9500, right: 9500, top: 8500, bottom: -5000 };
+export const BLAST = { left: -21000, right: 21000, top: 15500, bottom: -10000 };
 
 export const SPAWNS: Array<{ x: number; dir: 1 | -1 }> = [
-  { x: -2000, dir: 1 },
-  { x: 2000, dir: -1 },
-  { x: -1900, dir: 1 },
-  { x: 1900, dir: -1 },
+  { x: -3600, dir: 1 },
+  { x: 3600, dir: -1 },
+  { x: -3420, dir: 1 },
+  { x: 3420, dir: -1 },
 ];
-export const RESPAWN_POINT = { y: 4200 };
+/** La piattaforma di rientro: sopra il centro, più in alto della piattaforma in cima. */
+export const RESPAWN_POINT = { y: 7400 };

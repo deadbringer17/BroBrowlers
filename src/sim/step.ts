@@ -2,7 +2,7 @@ import {
   AERIAL_LANDING_LAG, AIR_FRICTION, AIRDODGE_FRAMES, AIRDODGE_INVULN, GAME_OVER_RESET_FRAMES, GETUP_FRAMES,
   GRAB_HOLD_BASE, GROUND_FRICTION, HITSTUN_PERCENT, INPUT_BUFFER_FRAMES, JUMPSQUAT_FRAMES, LANDING_LAG,
   LAUNCH_DECAY, LEDGE_ACT_AFTER, LEDGE_INVULN, LEDGE_MAX_FRAMES, LEDGE_REGRAB_COOLDOWN, MAX_HITSTOP,
-  PUMMEL_COOLDOWN, PUMMEL_DAMAGE, PUSH_SPEED, RESPAWN_FRAMES, RESPAWN_INVULN, ROLL_FRAMES, ROLL_INVULN,
+  PUMMEL_COOLDOWN, PUMMEL_DAMAGE, PUSH_SPEED, RESPAWN_FRAMES, RESPAWN_INVULN, RESPAWN_PLATFORM_FRAMES, ROLL_FRAMES, ROLL_INVULN,
   ROLL_SPEED, RUN_AFTER, SHIELD_BREAK_FRAMES, SHIELD_DAMAGE_MULT, SHIELD_DRAIN, SHIELD_DROP_FRAMES,
   SHIELD_MAX, SHIELD_REGEN, SMASH_CHARGE_MAX, SMASH_WINDOW, SPOTDODGE_FRAMES, SPOTDODGE_INVULN, WALK_ACCEL,
 } from './constants';
@@ -65,7 +65,7 @@ export function step(s: GameState, inputs: readonly FrameInput[]): GameEvent[] {
       continue;
     }
     update(s, i, inputs[i] ?? 0);
-    if (f.action !== 'dead' && f.action !== 'ledge' && f.action !== 'held') physics(f);
+    if (f.action !== 'dead' && f.action !== 'ledge' && f.action !== 'held' && f.action !== 'respawn') physics(f);
   }
 
   // Chi è preso segue chi lo tiene (se chi tiene ha smesso, per esempio cadendo da un bordo, lo lascia).
@@ -163,6 +163,9 @@ function recordPresses(f: Fighter, input: FrameInput, frame: number): void {
   if (pressed & IN.DOWN) f.downPressFrame = frame;
   if (pressed & (IN.LEFT | IN.RIGHT | IN.UP | IN.DOWN)) f.dirPressFrame = frame;
   if (pressed & IN.ATTACK) f.smashInput = f.dirPressFrame >= 0 && frame - f.dirPressFrame <= SMASH_WINDOW ? 1 : 0;
+  // Salto con "su" (tap-jump, come nel genere): su appena premuto senza attacco o speciale nello stesso frame.
+  // Al bordo "su" resta la risalita normale.
+  if (pressed & IN.UP && !(input & (IN.ATTACK | IN.SPECIAL)) && f.action !== 'ledge') f.pressFrame[B_JUMP] = frame;
   f.prevInput = input;
 }
 
@@ -275,8 +278,16 @@ function update(s: GameState, idx: number, input: FrameInput): void {
         invuln: RESPAWN_INVULN, jumpsLeft: st.airJumps, upSpecialUsed: false, sideSpecialUsed: false,
         fastFalling: false, shield: SHIELD_MAX, holding: -1, heldBy: -1, ledge: -1,
       });
-      setAction(f, 'air');
+      setAction(f, 'respawn');
+      f.timer = RESPAWN_PLATFORM_FRAMES;
     }
+    return;
+  }
+  if (f.action === 'respawn') {
+    // Fermo sulla piattaforma (invulnerabile) finché non tocca un comando o finisce il tempo.
+    f.invuln = RESPAWN_INVULN;
+    f.t++;
+    if (--f.timer <= 0 || (f.t > 10 && input !== 0)) setAction(f, 'air');
     return;
   }
   if (f.invuln > 0) f.invuln--;
@@ -324,9 +335,17 @@ function update(s: GameState, idx: number, input: FrameInput): void {
       return;
 
     case 'jumpsquat':
+      // Su + attacco o su + speciale durante lo stacco: smash in alto / speciale su da terra (come nel genere).
+      if (input & IN.UP) {
+        if (take(f, B_SPECIAL)) {
+          const sp = special(f, input);
+          if (sp) return startAttack(f, sp);
+        }
+        if (take(f, B_ATTACK)) return groundAttack(f, input);
+      }
       if (--f.timer <= 0) {
         f.grounded = false;
-        f.shortHop = !(input & IN.JUMP);
+        f.shortHop = !(input & (IN.JUMP | IN.UP));
         f.vy = f.shortHop ? st.shortHop : st.fullHop;
         f.vx = dx !== 0 ? dx * st.airMax : Math.trunc(f.vx / 2);
         f.runFrames = 0;
@@ -507,7 +526,7 @@ function attackFrame(s: GameState, idx: number, input: FrameInput): void {
       case 'pound':
         if (f.t === 1 && f.grounded) {
           f.grounded = false;
-          f.vy = 70;
+          f.vy = 120;
         }
         if (activeNow) {
           f.vy = -sp.speed;

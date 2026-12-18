@@ -93,9 +93,11 @@ const attacks: Record<string, AttackAnim> = {
     g(1), k(5, { spine: [-10, 0, 0], chest: [0, -20, 0], thighR: [-105, 0, 0], shinR: [115, 0, 0], thighL: [-5, 0, 0], shinL: [15, 0, 0] }, [0, -20, -30]),
     k(9, KICK_OUT, [0, -10, -40]), k(11, KICK_OUT, [0, -10, -40]), k(21, { spine: [-5, 0, 0], thighR: [-70, 0, 0], shinR: [100, 0, 0] }, [0, -40, 20]), g(31),
   ] }),
-  upper: A({ id: 'upper', startup: 7, active: 4, recovery: 16, hits: [{ bone: 'handR', radius: 180 }], keys: [
-    g(1), k(4, { spine: [15, 0, 0], upperArmR: [-10, 0, 10], foreArmR: [-120, 0, 0], thighL: [-50, 0, 0], shinL: [70, 0, 0] }, [0, -160, 0]),
-    k(7, UPPER_OUT, [0, 20, 40]), k(10, UPPER_OUT, [0, 20, 40]), k(18, { upperArmR: [-120, 0, 10], foreArmR: [-40, 0, 0] }, [0, -20, 20]), g(26),
+  // Arco dal davanti verso l'alto: prende anche chi è in piedi accanto, come nel genere.
+  upper: A({ id: 'upper', startup: 5, active: 6, recovery: 16, hits: [{ bone: 'handR', radius: 180 }, { bone: 'foreArmR', radius: 160, at: 0.5 }], keys: [
+    g(1), k(3, { spine: [15, 0, 0], upperArmR: [-10, 0, 10], foreArmR: [-120, 0, 0], thighL: [-50, 0, 0], shinL: [70, 0, 0] }, [0, -160, 0]),
+    k(5, { spine: [5, 0, 0], upperArmR: [-80, 0, 10], foreArmR: [-30, 0, 0] }, [0, -60, 40]),
+    k(8, UPPER_OUT, [0, 20, 40]), k(10, UPPER_OUT, [0, 20, 40]), k(18, { upperArmR: [-120, 0, 10], foreArmR: [-40, 0, 0] }, [0, -20, 20]), g(26),
   ] }),
   backKick: A({ id: 'backKick', startup: 8, active: 3, recovery: 18, hits: [{ bone: 'footR', radius: 190 }], keys: [
     g(1), k(4, { spine: [15, 0, 0], thighR: [-60, 0, 0], shinR: [110, 0, 0] }, [0, -20, 0]),
@@ -108,9 +110,10 @@ const attacks: Record<string, AttackAnim> = {
     g(1), k(10, HAYMAKER_WIND, [0, -80, -80]), k(15, HAYMAKER_OUT, [0, -120, 260]), k(17, HAYMAKER_OUT, [0, -120, 260]),
     k(30, { spine: [15, 0, 0], upperArmR: [-50, 0, 10], foreArmR: [-60, 0, 0] }, [0, -60, 120]), g(45),
   ] }),
-  overhead: A({ id: 'overhead', startup: 12, active: 5, recovery: 26, hits: [{ bone: 'handL', radius: 200 }, { bone: 'handR', radius: 200 }], keys: [
-    g(1), k(8, { spine: [25, 0, 0], upperArmL: [-20, 0, -20], foreArmL: [-130, 0, 0], upperArmR: [-20, 0, 20], foreArmR: [-130, 0, 0], ...TUCK, thighL: [-80, 0, 0], thighR: [-70, 0, 0] }, [0, -300, 0]),
-    k(12, OVERHEAD, [0, 60, 0]), k(16, OVERHEAD, [0, 60, 0]), k(28, { upperArmL: [-120, 0, -10], upperArmR: [-120, 0, 10] }, [0, -20, 0]), g(42),
+  overhead: A({ id: 'overhead', startup: 10, active: 7, recovery: 26, hits: [{ bone: 'handL', radius: 200 }, { bone: 'handR', radius: 200 }, { bone: 'foreArmR', radius: 170, at: 0.5 }], keys: [
+    g(1), k(7, { spine: [25, 0, 0], upperArmL: [-20, 0, -20], foreArmL: [-130, 0, 0], upperArmR: [-20, 0, 20], foreArmR: [-130, 0, 0], ...TUCK, thighL: [-80, 0, 0], thighR: [-70, 0, 0] }, [0, -300, 0]),
+    k(10, { spine: [5, 0, 0], upperArmL: [-85, 0, -20], foreArmL: [-30, 0, 0], upperArmR: [-85, 0, 20], foreArmR: [-30, 0, 0] }, [0, -80, 40]),
+    k(13, OVERHEAD, [0, 60, 0]), k(16, OVERHEAD, [0, 60, 0]), k(28, { upperArmL: [-120, 0, -10], upperArmR: [-120, 0, 10] }, [0, -20, 0]), g(42),
   ] }),
   splitKick: A({ id: 'splitKick', startup: 10, active: 4, recovery: 26, hits: [{ bone: 'footL', radius: 200 }, { bone: 'footR', radius: 200 }], keys: [
     g(1), k(6, { spine: [15, 0, 0], ...TUCK }, [0, -350, 0]), k(10, SPLIT, [0, -520, 0]), k(13, SPLIT, [0, -520, 0]), k(26, { thighL: [-60, 0, 0], shinL: [80, 0, 0], thighR: [40, 0, 0], shinR: [60, 0, 0] }, [0, -250, 0]), g(39),

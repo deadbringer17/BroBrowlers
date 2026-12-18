@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FULL_HOP, GRAVITY, STOCKS } from '../src/sim/constants';
+import { STOCKS } from '../src/sim/constants';
 import { IN } from '../src/sim/input';
 import { knockback } from '../src/sim/moves';
 import { ROSTER } from '../src/sim/roster';
@@ -51,14 +51,16 @@ describe('simulazione a piattaforme', () => {
     expect(e.fighters.every((f) => f.y === 0)).toBe(true);
   });
 
-  it('il salto pieno arriva a circa 1,7 m e si riatterra', () => {
+  it('il salto pieno arriva a più di due altezze del lottatore e si riatterra', () => {
     const s = createGame();
     let maxY = 0;
     for (let i = 0; i < 120; i++) {
       step(s, [i < 10 ? IN.JUMP : 0, 0]);
       maxY = Math.max(maxY, s.fighters[0].y);
     }
-    const expected = (FULL_HOP * FULL_HOP) / (2 * GRAVITY);
+    const { fullHop, gravity } = ROSTER[0].stats;
+    const expected = (fullHop * fullHop) / (2 * gravity);
+    expect(expected).toBeGreaterThan(2 * ROSTER[0].body.height);
     expect(maxY).toBeGreaterThan(expected * 0.9);
     expect(maxY).toBeLessThan(expected * 1.1);
     expect(s.fighters[0].grounded).toBe(true);
@@ -71,7 +73,8 @@ describe('simulazione a piattaforme', () => {
       step(s, [i === 0 ? IN.JUMP : 0, 0]);
       maxY = Math.max(maxY, s.fighters[0].y);
     }
-    expect(maxY).toBeLessThan(1000);
+    expect(maxY).toBeLessThan(ROSTER[0].body.height * 1.2);
+    expect(maxY).toBeGreaterThan(ROSTER[0].body.height * 0.8);
   });
 
   it('doppio salto: uno solo in aria', () => {
@@ -130,7 +133,7 @@ describe('simulazione a piattaforme', () => {
     const s = createGame();
     const f = s.fighters[1];
     f.percent = 80;
-    f.x = 20000;
+    f.x = 30000;
     const ev = run(s, 1);
     expect(ev.some((e) => e.kind === 'ko' && e.defender === 1)).toBe(true);
     expect(f.stocks).toBe(STOCKS - 1);
@@ -228,6 +231,37 @@ describe('simulazione a piattaforme', () => {
     expect(sm.moveId).toBe('fsmash');
     expect(sm.damage).toBeGreaterThan(ROSTER[0].moves.fsmash.damage); // la carica aggiunge danno
     expect(sm.knockback).toBeGreaterThan(t.knockback);
+  });
+
+  it('su (tap-jump) fa saltare; su + attacco insieme fa lo smash in alto, non il salto', () => {
+    const s = createGame();
+    run(s, 30, (i) => (i < 3 ? IN.UP : 0));
+    expect(s.fighters[0].y).toBeGreaterThan(500);
+    const u = createGame();
+    run(u, 3, (i) => (i === 0 ? IN.UP | IN.ATTACK : IN.UP | IN.ATTACK));
+    expect(u.fighters[0].grounded).toBe(true);
+    expect(u.fighters[0].move).toBe('usmash');
+  });
+
+  it('su e poi speciale durante lo stacco: parte lo speciale su da terra', () => {
+    const s = createGame();
+    run(s, 2, (i) => (i === 0 ? IN.UP : IN.UP | IN.SPECIAL));
+    expect(s.fighters[0].move).toBe('upB');
+  });
+
+  it('dopo un KO si rientra su una piattaforma, invulnerabili, e si scende toccando un comando', () => {
+    const s = createGame();
+    const f = s.fighters[1];
+    f.x = 30000;
+    run(s, 80);
+    expect(f.action).toBe('respawn');
+    const y = f.y;
+    run(s, 60);
+    expect(f.y).toBe(y); // resta ferma
+    expect(f.invuln).toBeGreaterThan(0);
+    run(s, 20, () => 0, () => IN.LEFT);
+    expect(f.action).not.toBe('respawn');
+    expect(f.y).toBeLessThan(y);
   });
 
   it('premere attacco più volte fa la combo del jab (tre colpi)', () => {
