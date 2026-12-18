@@ -57,6 +57,14 @@ modellato nella posa di riposo. Niente codice: il gioco muove i pezzi con le pos
 - **Speciale**: da fermo, di lato, giù, su (recupero). Proiettili, cariche, contrattacco, picchiate.
 - **Scudo + attacco**: presa. Attacco colpisce chi tieni, una direzione lo lancia (4 lanci).
 - **Bordo**: cadendo vicino ci si aggrappa. Su = risali, salto, attacco, scudo = rotola, giù = lasciati cadere.
+- **Su = salto** (come nel genere). Su + attacco insieme = smash in alto; su e poi speciale = recupero anche da terra.
+- **Rientro**: dopo un KO si riappare su una piattaforma luminosa, invulnerabili; si scende toccando un comando.
+
+## Proporzioni e ritmo
+
+Stage largo circa 8 lottatori, zone di KO lontane, movimento veloce, salti alti più di due lottatori.
+Gli smash non caricati mandano KO tra circa 110% e 165%, i colpi deboli oltre 200% (`tests/ko.test.ts`).
+Ogni partita parte con 3, 2, 1, VIA!. Colpi forti: zoom rapido, scia di fumo, raggio di luce al KO.
 
 ## Regole
 

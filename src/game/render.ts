@@ -17,8 +17,14 @@ interface FighterView {
   hurt: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   hit: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   marker: THREE.Mesh;
+  /** Piattaforma luminosa sotto chi rientra dopo un KO. */
+  halo: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>;
   flash: number;
   flashColor: number;
+  /** Stato del frame prima: per la polvere di salto, atterraggio e scatto. */
+  prevAction: string;
+  prevGrounded: boolean;
+  prevRun: boolean;
 }
 
 interface Particle {
@@ -53,12 +59,15 @@ function loadModel(path: string): Promise<THREE.Group | null> {
 export class Renderer {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(32, 1, 0.5, 400);
+  private camera = new THREE.PerspectiveCamera(32, 1, 0.5, 800);
   private views: FighterView[] = [];
   private particles: Particle[] = [];
   private shake = 0;
-  private camPos = new THREE.Vector3(0, 3, 22);
-  private camLook = new THREE.Vector3(0, 1.5, 0);
+  /** Colpo da KO: la camera stringe per un attimo su chi vola (come nel genere). */
+  private punch = 0;
+  private punchAt = new THREE.Vector3();
+  private camPos = new THREE.Vector3(0, 5, 40);
+  private camLook = new THREE.Vector3(0, 2.5, 0);
   private stageFallback = new THREE.Group();
   private lastRender = performance.now();
   showBoxes = false;
@@ -76,20 +85,20 @@ export class Renderer {
     container.appendChild(this.renderer.domElement);
 
     this.scene.background = skyTexture();
-    this.scene.fog = new THREE.Fog(0xa9c6e8, 60, 220);
+    this.scene.fog = new THREE.Fog(0xa9c6e8, 110, 420);
     this.scene.add(new THREE.HemisphereLight(0xdbe9ff, 0x5a4a3a, 1.3));
     const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
-    sun.position.set(-8, 16, 12);
+    sun.position.set(-12, 24, 18);
     sun.castShadow = true;
     const shadowSize = mobile ? 1024 : 2048;
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     const sc = sun.shadow.camera;
-    sc.left = -12;
-    sc.right = 12;
-    sc.top = 10;
-    sc.bottom = -6;
+    sc.left = -20;
+    sc.right = 20;
+    sc.top = 16;
+    sc.bottom = -8;
     sc.near = 1;
-    sc.far = 60;
+    sc.far = 80;
     sun.shadow.bias = -0.0005;
     this.scene.add(sun);
     const rim = new THREE.DirectionalLight(0x9fc4ff, 0.8);
@@ -135,7 +144,7 @@ export class Renderer {
   /** Prepara i lottatori della partita (si chiama a ogni nuova partita). */
   setFighters(defs: CharacterDef[]): void {
     for (const v of this.views) {
-      this.scene.remove(v.man.group, v.shield, v.hurt, v.hit, v.marker);
+      this.scene.remove(v.man.group, v.shield, v.hurt, v.hit, v.marker, v.halo);
     }
     this.views = defs.map((def) => this.makeView(def));
   }
@@ -163,7 +172,13 @@ export class Renderer {
     const marker = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 3), new THREE.MeshBasicMaterial({ color: def.color }));
     marker.rotation.x = Math.PI;
     this.scene.add(marker);
-    return { def, man, shield, hurt, hit, marker, flash: 0, flashColor: 0xffffff };
+    const halo = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.9, 0.6, 0.18, 32),
+      new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 1.4, transparent: true, opacity: 0.85 }),
+    );
+    halo.visible = false;
+    this.scene.add(halo);
+    return { def, man, shield, hurt, hit, marker, halo, flash: 0, flashColor: 0xffffff, prevAction: 'idle', prevGrounded: true, prevRun: false };
   }
 
   resize(): void {
@@ -180,7 +195,8 @@ export class Renderer {
       const at = new THREE.Vector3(e.x * MM, e.y * MM, 0.3);
       if (e.kind === 'ko') {
         const v = this.views[e.defender];
-        this.shake = Math.max(this.shake, 0.6);
+        this.shake = Math.max(this.shake, 1.4);
+        this.koBeam(e.x, e.y, v?.def.color ?? 0xffffff);
         // Colonna di luce che parte dal punto di uscita verso il centro dell'arena.
         const clamped = new THREE.Vector3(
           THREE.MathUtils.clamp(e.x, BLAST.left, BLAST.right) * MM * 0.92,
@@ -199,11 +215,17 @@ export class Renderer {
       if (!v) continue;
       v.flash = Math.max(4, e.hitstop);
       v.flashColor = e.kind === 'hit' ? 0xffffff : 0x9fd3ff;
-      const power = e.kind === 'hit' ? Math.min(1, e.knockback / 220) : 0.2;
-      this.shake = Math.max(this.shake, 0.04 + power * 0.25);
-      const color = e.kind === 'hit' ? (power > 0.6 ? 0xff5533 : 0xffd24a) : 0x9fd3ff;
+      const power = e.kind === 'hit' ? Math.min(1, e.knockback / 450) : 0.2;
+      this.shake = Math.max(this.shake, 0.05 + power * 0.45);
+      // Colpo che probabilmente manda KO: zoom rapido sulla vittima.
+      if (e.kind === 'hit' && e.knockback >= 420) {
+        this.punch = 26;
+        this.punchAt.set(e.x * MM, e.y * MM, 0);
+      }
+      const color = e.kind === 'hit' ? (power > 0.75 ? 0xff3322 : power > 0.4 ? 0xff8a2a : 0xffd24a) : 0x9fd3ff;
       // Anello d'urto + scintille.
-      this.spawn(at, new THREE.Vector3(), color, 0.25, 8 + e.hitstop, 0.12, true);
+      this.spawn(at, new THREE.Vector3(), color, 0.3 + power * 0.3, 8 + e.hitstop, 0.14 + power * 0.1, true);
+      if (power > 0.4) this.spawn(at, new THREE.Vector3(), 0xffffff, 0.2, 10, 0.25, true);
       const n = e.kind === 'hit' ? 8 + Math.round(power * 14) : 5;
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2;
@@ -222,8 +244,57 @@ export class Renderer {
     this.particles.push({ mesh, vel, life, max: life, grow });
   }
 
+  /** Raggio di luce dal punto di uscita verso il centro: l'esplosione da KO. */
+  private koBeam(x: number, y: number, color: number): void {
+    const from = new THREE.Vector3(
+      THREE.MathUtils.clamp(x, BLAST.left, BLAST.right) * MM * 0.95,
+      THREE.MathUtils.clamp(y, BLAST.bottom, BLAST.top) * MM * 0.95,
+      0.5,
+    );
+    const len = 28;
+    const dir = new THREE.Vector3(-from.x, 3 - from.y, 0).normalize();
+    for (const [w, c] of [[2.6, color], [1.1, 0xffffff]] as const) {
+      const beam = new THREE.Mesh(
+        new THREE.PlaneGeometry(len, w),
+        new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+      );
+      beam.position.copy(from).addScaledVector(dir, len / 2);
+      beam.rotation.z = Math.atan2(dir.y, dir.x);
+      this.scene.add(beam);
+      this.particles.push({ mesh: beam, vel: new THREE.Vector3(), life: 45, max: 45, grow: 0 });
+    }
+  }
+
+  /** Polvere a terra (salto, atterraggio, scatto) e scia di fumo di chi vola via. */
+  private fighterEffects(s: GameState): void {
+    s.fighters.forEach((f, i) => {
+      const v = this.views[i];
+      if (!v) return;
+      const feet = TMP.set(f.x * MM, f.y * MM + 0.05, 0.3).clone();
+      const run = f.grounded && f.runFrames === 11;
+      if ((v.prevAction === 'jumpsquat' && f.action === 'air') || (!v.prevGrounded && f.grounded && f.action !== 'dead')) {
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 5) * Math.PI;
+          this.spawn(feet, new THREE.Vector3(Math.cos(a) * 0.08, Math.sin(a) * 0.015, 0), 0xe8e2d4, 0.18, 22, 0.012);
+        }
+      }
+      if (run && !v.prevRun) for (let k = 0; k < 4; k++) this.spawn(feet, new THREE.Vector3(-f.dir * (0.04 + k * 0.02), 0.01, 0), 0xe8e2d4, 0.2, 24, 0.01);
+      // Scia di lancio: puff ogni 2 frame finché la velocità di lancio è alta.
+      const speed = Math.hypot(f.lx, f.ly);
+      if (f.action === 'hitstun' && speed > 150 && s.frame % 2 === 0) {
+        const c = speed > 330 ? 0xffd9a0 : 0xd8d8d8;
+        this.spawn(TMP.set(f.x * MM, (f.y + hurtHeight(f) / 2) * MM, 0.2).clone(), new THREE.Vector3(), c, 0.22 + Math.min(0.3, speed / 1500), 26, 0.015);
+      }
+      v.prevAction = f.action;
+      v.prevGrounded = f.grounded;
+      v.prevRun = f.runFrames > 10;
+    });
+  }
+
   /** Avanza gli effetti visivi di un frame (60 Hz, come la sim). */
-  tickEffects(): void {
+  tickEffects(s?: GameState): void {
+    if (s) this.fighterEffects(s);
+    if (this.punch > 0) this.punch--;
     for (const v of this.views) if (v.flash > 0) v.flash--;
     this.shake *= 0.85;
     if (this.shake < 0.002) this.shake = 0;
@@ -279,7 +350,15 @@ export class Renderer {
   }
 
   private drawFighter(v: FighterView, f: Fighter, dt: number): void {
-    v.man.group.position.set(f.x * MM, f.y * MM, 0);
+    // Durante l'hitstop chi viene colpito vibra (si sente la forza del colpo).
+    const jitter = f.hitstop > 0 && f.action === 'hitstun' ? (Math.random() - 0.5) * 0.12 : 0;
+    v.man.group.position.set(f.x * MM + jitter, f.y * MM, 0);
+    v.halo.visible = f.action === 'respawn';
+    if (v.halo.visible) {
+      v.halo.position.set(f.x * MM, f.y * MM - 0.1, 0);
+      v.halo.rotation.y += dt * 2;
+      v.halo.material.opacity = 0.6 + Math.sin(performance.now() * 0.01) * 0.25;
+    }
     v.man.update(f, dt);
     v.man.setFlash(v.flash > 0 ? v.flashColor : null);
     const blink = isIntangible(f) && f.action !== 'dead' && Math.floor(performance.now() / 60) % 2 === 0;
@@ -321,25 +400,37 @@ export class Renderer {
   /** Inquadra tutti i lottatori in gioco, con un minimo di zoom e senza uscire troppo dall'arena. */
   private updateCamera(s: GameState, dt: number): void {
     const alive = s.fighters.filter((f) => f.action !== 'dead');
-    let minX = -3, maxX = 3, minY = 0, maxY = 2.5;
+    // Come nel genere: si inquadrano tutti con margine, senza mai stringere troppo,
+    // e l'inquadratura resta "agganciata" allo stage (si vede sempre dove si è rispetto ai bordi).
+    let minX = MAIN.left * MM * 0.6, maxX = MAIN.right * MM * 0.6, minY = -4, maxY = 4;
     if (alive.length) {
-      minX = Math.min(...alive.map((f) => f.x * MM)) - 1.6;
-      maxX = Math.max(...alive.map((f) => f.x * MM)) + 1.6;
-      minY = Math.min(0, Math.min(...alive.map((f) => f.y * MM)) - 1);
-      maxY = Math.max(...alive.map((f) => f.y * MM)) + 2.6;
+      minX = Math.min(...alive.map((f) => f.x * MM)) - 3;
+      maxX = Math.max(...alive.map((f) => f.x * MM)) + 3;
+      minY = Math.min(-3, Math.min(...alive.map((f) => f.y * MM)) - 2.5);
+      maxY = Math.max(...alive.map((f) => f.y * MM)) + 3.5;
     }
-    // Non si guarda troppo oltre le zone di esplosione.
-    minX = Math.max(minX, BLAST.left * MM * 0.8);
-    maxX = Math.min(maxX, BLAST.right * MM * 0.8);
+    minX = Math.max(minX, BLAST.left * MM * 0.75);
+    maxX = Math.min(maxX, BLAST.right * MM * 0.75);
     maxY = Math.min(maxY, BLAST.top * MM * 0.8);
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
+    minY = Math.max(minY, BLAST.bottom * MM * 0.7);
+    // Centro tirato verso il centro dello stage: la camera non insegue tutto.
+    const cx = ((minX + maxX) / 2) * 0.8;
+    const cy = (minY + maxY) / 2 * 0.85 + 1;
     const vfov = THREE.MathUtils.degToRad(this.camera.fov);
-    const needH = Math.max(maxY - minY, (maxX - minX) / this.camera.aspect, 5.5);
-    const dist = THREE.MathUtils.clamp(needH / 2 / Math.tan(vfov / 2), 11, 42);
-    const k = 1 - Math.pow(0.02, dt);
-    this.camLook.lerp(TMP.set(cx, cy, 0), k);
-    this.camPos.lerp(TMP.set(cx * 0.9, cy + dist * 0.12, dist), k);
+    const needH = Math.max(maxY - minY, (maxX - minX) / this.camera.aspect, 7.5);
+    let dist = THREE.MathUtils.clamp(needH / 2 / Math.tan(vfov / 2), 18, 75);
+    let lookX = cx;
+    let lookY = cy;
+    if (this.punch > 0) {
+      // Zoom sul colpo forte: veloce dentro, poi si rilascia.
+      const p = Math.sin((this.punch / 26) * Math.PI) * 0.45;
+      dist *= 1 - p;
+      lookX += (this.punchAt.x - lookX) * p * 1.6;
+      lookY += (this.punchAt.y + 1 - lookY) * p * 1.6;
+    }
+    const k = 1 - Math.pow(this.punch > 0 ? 0.0005 : 0.03, dt);
+    this.camLook.lerp(TMP.set(lookX, lookY, 0), k);
+    this.camPos.lerp(TMP.set(lookX * 0.92, lookY + dist * 0.1, dist), k);
     const sx = (Math.random() - 0.5) * this.shake;
     const sy = (Math.random() - 0.5) * this.shake;
     this.camera.position.set(this.camPos.x + sx, this.camPos.y + sy, this.camPos.z);

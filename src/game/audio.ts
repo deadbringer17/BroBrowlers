@@ -111,3 +111,19 @@ function block(ac: AudioContext, buf: AudioBuffer, out: AudioNode): void {
   src.start(t);
   src.stop(t + 0.06);
 }
+
+/** Bip del conto alla rovescia: tre bip uguali, poi uno più acuto e lungo sul VIA. */
+export function playCountdown(go: boolean): void {
+  if (!ctx || !master || ctx.state !== 'running') return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = 'square';
+  o.frequency.value = go ? 880 : 440;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.18, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + (go ? 0.5 : 0.18));
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + (go ? 0.55 : 0.2));
+}
