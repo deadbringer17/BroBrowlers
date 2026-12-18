@@ -112,9 +112,9 @@ function pushApart(fs: Fighter[]): void {
   }
 }
 
-/** La spinta non fa mai cadere da un bordo. */
+/** La spinta non fa mai cadere da un bordo (e non tira indietro chi ci sta già in punta di piedi). */
 function clampToFloor(f: Fighter, x: number): number {
-  if (f.y === MAIN.top) return Math.max(MAIN.left, Math.min(MAIN.right, x));
+  if (f.y === MAIN.top) return Math.max(Math.min(MAIN.left, f.x), Math.min(Math.max(MAIN.right, f.x), x));
   for (const p of PLATFORMS) if (f.y === p.y && f.x >= p.left && f.x <= p.right) return Math.max(p.left, Math.min(p.right, x));
   return x;
 }
@@ -394,8 +394,13 @@ function softPlatformUnder(f: Fighter): number {
   return -1;
 }
 
+/** Il corpo (largo 2 × HALF_WIDTH) sta sopra la piattaforma principale? Basta la punta dei piedi. */
+function overMain(x: number): boolean {
+  return x + HALF_WIDTH >= MAIN.left && x - HALF_WIDTH <= MAIN.right;
+}
+
 function onMainTop(f: Fighter): boolean {
-  return f.y === MAIN.top && f.x >= MAIN.left && f.x <= MAIN.right;
+  return f.y === MAIN.top && overMain(f.x);
 }
 
 const GROUND_ACTIONS: Action[] = ['idle', 'crouch', 'landing', 'shield', 'shieldDrop', 'shieldStun', 'roll', 'spotdodge', 'jumpsquat', 'shieldBreak'];
@@ -423,7 +428,7 @@ function physics(f: Fighter): void {
 
   const descending = f.vy + f.ly <= 0;
   // Atterraggio sulla piattaforma principale (dall'alto).
-  if (descending && py >= MAIN.top && f.y <= MAIN.top && f.x >= MAIN.left && f.x <= MAIN.right) return land(f, MAIN.top);
+  if (descending && py >= MAIN.top && f.y <= MAIN.top && overMain(f.x)) return land(f, MAIN.top);
   // Piattaforme morbide: solo dall'alto, e non quella da cui si sta scendendo.
   if (descending) {
     for (let i = 0; i < PLATFORMS.length; i++) {
@@ -434,6 +439,7 @@ function physics(f: Fighter): void {
   if (f.dropThrough >= 0 && f.y < PLATFORMS[f.dropThrough].y - 200) f.dropThrough = -1;
 
   // Fianchi e fondo della piattaforma principale: è solida.
+  // (Dall'alto non si arriva qui: chi tocca il bordo superiore con il corpo ci atterra sopra.)
   const h = STAND_HEIGHT;
   if (f.y < MAIN.top && f.y + h > MAIN.bottom && f.x + HALF_WIDTH > MAIN.left && f.x - HALF_WIDTH < MAIN.right) {
     if (px + HALF_WIDTH <= MAIN.left) {
