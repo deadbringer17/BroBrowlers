@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { ROSTER } from './game/characters';
 import { Mannequin } from './game/mannequin';
 import type { MoveSlot } from './sim/moves';
@@ -75,7 +76,7 @@ items.forEach((name, i) => {
   l.style.top = `${((1 - p.y) / 2) * innerHeight}px`;
 });
 
-new GLTFLoader().load(def.model, (g) => {
+new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(def.model, (g) => {
   for (const man of mans) {
     man.useModel(g.scene.clone(true));
     const f = (man as unknown as { f: ReturnType<typeof createFighter> }).f;
