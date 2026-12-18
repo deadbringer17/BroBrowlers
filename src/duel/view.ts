@@ -1,9 +1,9 @@
 import * as T from 'three';
 import { Walker } from '../arena/walker';
 import { ROSTER } from '../game/characters';
-import { toWorld } from '../arena/hex';
+import { type Hex, key, toWorld } from '../arena/hex';
 import { island } from './island';
-import { species, slots, type Burst, type Match } from './match';
+import { ground, species, slots, type Burst, type Match } from './match';
 
 const canvas = document.querySelector('canvas')!;
 const renderer = new T.WebGLRenderer({ canvas, antialias: true });
@@ -90,8 +90,44 @@ export function point(x: number, y: number) {
   ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
   return ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
 }
-export function draw(m: Match, home: boolean, dt: number, time: number) {
+const highlights = new Map<string, T.Mesh<T.CylinderGeometry, T.MeshBasicMaterial>>();
+const plate = new T.CylinderGeometry(0.935, 0.935, 0.035, 6);
+export function highlight(h: Hex, color: number, opacity: number) {
+  let tile = highlights.get(key(h));
+  if (!tile) {
+    tile = new T.Mesh(plate, new T.MeshBasicMaterial({ transparent: true }));
+    const w = toWorld(h, 1);
+    tile.position.set(w.x, ground(h, 2) + 0.04, w.z);
+    tile.userData.cell = h;
+    highlights.set(key(h), tile);
+    scene.add(tile);
+  }
+  tile.material.color.setHex(color);
+  tile.material.opacity = opacity;
+}
+export function pickCell(x: number, y: number): Hex | undefined {
+  const ray = new T.Raycaster();
+  ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
+  const hit = ray.intersectObjects([...highlights.values()])[0];
+  if (!hit) return;
+  // Consenti il tocco sul corpo della creatura anche sopra il centro della casella.
+  const actor = ray.intersectObjects(
+    actors.map((a) => a.group),
+    true,
+  )[0];
+  if (actor && actor.distance < hit.distance) {
+    for (const a of actors)
+      if (a.group.getObjectById(actor.object.id)) {
+        const p = a.group.position;
+        return [...highlights.values()].find((c) => Math.hypot(c.position.x - p.x, c.position.z - p.z) < 0.2)?.userData
+          .cell;
+      }
+  }
+  return hit.object.userData.cell;
+}
+export function draw(m: Match, home: boolean, dt: number, time: number, tactical = false) {
   const portrait = camera.aspect < 1;
+  for (const tile of highlights.values()) tile.visible = tactical && !home;
   fog.near = home ? 7 : distance + 4;
   fog.far = fog.near + 29;
   updateIsland(time, m.bridge);
@@ -122,7 +158,7 @@ export function draw(m: Match, home: boolean, dt: number, time: number) {
         u.moving,
         u.vy,
       );
-      markers[i].position.set(u.x, m.floor(u) + 0.027, u.z);
+      markers[i].position.set(u.x, m.floor(u) + (tactical ? 0.095 : 0.027), u.z);
     }
   });
   trail.forEach((p, i) => {
@@ -197,6 +233,26 @@ export function draw(m: Match, home: boolean, dt: number, time: number) {
       focus.z + cs * distance * 0.69,
     );
     camera.lookAt(focus);
+    if (tactical) {
+      const panel = document.getElementById('panel')!.getBoundingClientRect();
+      const side = innerWidth > innerHeight;
+      const w = innerWidth - (side ? panel.width + 24 : 0);
+      const top = side ? (innerHeight < 480 ? 56 : 78) : 128;
+      const h = innerHeight - top - (side ? 0 : panel.height + 18);
+      const d = Math.max((12.6 * innerHeight) / w, (12.8 * innerHeight) / h) / 0.71;
+      camera.position.set(sn * d * 0.51, d * 0.86, cs * d * 0.51);
+      camera.lookAt(0, 0, 0);
+      camera.setViewOffset(
+        innerWidth,
+        innerHeight,
+        (innerWidth - w) / 2,
+        (innerHeight - h) / 2 - top,
+        innerWidth,
+        innerHeight,
+      );
+      fog.near = d + 7;
+      fog.far = d + 30;
+    }
   }
   renderer.render(scene, camera);
 }

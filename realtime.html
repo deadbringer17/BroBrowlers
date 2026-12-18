@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover,user-scalable=no">
+<link rel="icon" href="data:,">
+<title>Arena · Cascate di Giada</title>
+</head>
+<body>
+<canvas id="world"></canvas>
+<section id="home">
+<div class="intro">
+<div class="kicker"><i></i> CASCATE DI GIADA</div>
+<h1>ARENA</h1>
+<div class="choose"><button id="prev" aria-label="Precedente">‹</button><div><strong id="name"></strong><small id="skill"></small></div><button id="next" aria-label="Successivo">›</button></div>
+<button class="play" id="start">DUELLO <span>▶</span></button>
+<button id="train">Allenamento libero</button>
+</div>
+<footer><a href="./arena.html">Scacchiera</a><a href="./classic.html">Classico</a></footer>
+</section>
+<div id="hud" hidden>
+<header><div class="status"></div><button id="pause" aria-label="Pausa">Ⅱ</button><div class="status right"></div></header>
+<div id="notice"></div>
+<div id="stick"><b></b></div>
+<div id="turn"><button id="ccw" aria-label="Ruota a sinistra">↶</button><button id="cw" aria-label="Ruota a destra">↷</button></div>
+<div id="actions"></div>
+<div id="tips">WASD o clic per muoverti · Q / E per ruotare</div>
+</div>
+<section id="overlay" hidden>
+<div class="kicker">CASCATE DI GIADA</div>
+<h2 id="title"></h2>
+<p id="info"></p>
+<button class="play" id="continue">Riprendi</button>
+<button id="exit">Cambia creatura</button>
+</section>
+<script type="module" src="/src/duel/main.ts"></script>
+</body></html>
