@@ -6,6 +6,11 @@ import { halfWidthOf, moveOf } from '../sim/step';
 
 export type CpuLevel = 1 | 2 | 3;
 
+/** Spazio minimo davanti (mm) per usare le speciali che spostano in avanti. */
+const SAFE_LUNGE_ROOM = 3000;
+/** Distanza dal bordo (mm) a cui la CPU smette di avvicinarsi a terra. */
+const EDGE_MARGIN = 1200;
+
 /**
  * Avversario CPU per il picchiaduro a piattaforme. Non fa parte della simulazione:
  * produce input come un giocatore (riproducibili dato il seme), quindi la partita resta deterministica.
@@ -139,9 +144,14 @@ export class Cpu {
         return face | IN.ATTACK;
       }
       if (r < 0.68) return IN.DOWN | IN.ATTACK;
+      // Le speciali laterale e giù spostano in avanti: vicino al bordo porterebbero fuori dallo stage.
+      const roomAhead = face === IN.RIGHT ? MAIN.right - f.x : f.x - MAIN.left;
+      if (r < 0.82 && roomAhead < SAFE_LUNGE_ROOM) return face | IN.ATTACK;
       if (r < 0.76) return face | IN.SPECIAL;
       if (r < 0.82) return IN.DOWN | IN.SPECIAL;
-      this.hold(face, 10); // salto verso l'avversario, l'aereo arriva dopo
+      // Salto verso l'avversario, l'aereo arriva dopo; ma non se è fuori dallo stage (ci si butterebbe giù).
+      if (o.x < MAIN.left || o.x > MAIN.right) return IN.ATTACK;
+      this.hold(face, 10);
       return face | IN.JUMP;
     }
 
@@ -154,7 +164,8 @@ export class Cpu {
     // 5. Avvicinamento, senza buttarsi giù dal bordo.
     if (adx > 800) {
       const dir = toward(o.x);
-      const edgeAhead = (dir === IN.LEFT && f.x < MAIN.left + 600) || (dir === IN.RIGHT && f.x > MAIN.right - 600);
+      // Margine ampio: correndo si scivola ancora un po' dopo aver lasciato la direzione.
+      const edgeAhead = (dir === IN.LEFT && f.x < MAIN.left + EDGE_MARGIN) || (dir === IN.RIGHT && f.x > MAIN.right - EDGE_MARGIN);
       if (edgeAhead && f.grounded) return 0;
       if (dy > 1200 && f.grounded && this.rnd() < 0.06) {
         this.hold(dir, 6);

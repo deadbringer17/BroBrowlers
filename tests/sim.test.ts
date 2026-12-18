@@ -351,4 +351,21 @@ describe('simulazione a piattaforme', () => {
       }
     }
   });
+  it('attacchi, scudo e capriole si fermano sul bordo invece di cadere', () => {
+    const cases: Array<[string, (i: number) => number]> = [
+      ['calcio avanti', (i) => (i === 0 ? IN.ATTACK | IN.RIGHT : 0)],
+      ['capriola', (i) => (i < 2 ? IN.SHIELD : i < 4 ? IN.SHIELD | IN.RIGHT : 0)],
+    ];
+    for (const [name, inp] of cases) {
+      const s = createGame();
+      const f = s.fighters[0];
+      s.fighters[1].x = MAIN.left + 1000;
+      f.x = MAIN.right - 60;
+      f.vx = 200; // arriva di corsa
+      run(s, 50, inp);
+      expect(f.grounded, name).toBe(true);
+      expect(f.y, name).toBe(MAIN.top);
+    }
+  });
+
 });

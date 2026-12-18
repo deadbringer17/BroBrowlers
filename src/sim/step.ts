@@ -723,6 +723,33 @@ function overMain(x: number, hw: number): boolean {
 
 const GROUND_ACTIONS: Action[] = ['idle', 'crouch', 'landing', 'shield', 'shieldDrop', 'shieldStun', 'roll', 'spotdodge', 'jumpsquat', 'shieldBreak', 'charge', 'holding'];
 
+/**
+ * Azioni che si fermano sul bordo invece di cadere (come nel genere): attacchi, scudo, schivate,
+ * atterraggi. Si cade solo camminando/correndo, se lanciati o con le speciali che si buttano avanti.
+ */
+const EDGE_STOP_ACTIONS: Action[] = ['attack', 'charge', 'landing', 'shield', 'shieldDrop', 'shieldStun', 'shieldBreak', 'roll', 'spotdodge', 'jumpsquat', 'holding'];
+
+function stopsAtEdge(f: Fighter): boolean {
+  if (f.ly > 0 || !EDGE_STOP_ACTIONS.includes(f.action)) return false; // in hitstun (lanciati) invece si vola via
+  // Le speciali laterale/giù/su possono portare fuori dal bordo apposta (recupero, tuffo); l'attacco in corsa no.
+  return !(f.action === 'attack' && (f.move === 'sideB' || f.move === 'downB' || f.move === 'upB'));
+}
+
+/** Tiene `f` sulla superficie su cui stava al frame prima (x precedente `px`). */
+function clampToEdge(f: Fighter, px: number, hw: number): number {
+  let lo = -Infinity;
+  let hi = Infinity;
+  if (f.y === MAIN.top && overMain(px, hw)) {
+    lo = MAIN.left - hw;
+    hi = MAIN.right + hw;
+  } else {
+    for (const p of PLATFORMS) if (f.y === p.y && px >= p.left && px <= p.right) (lo = p.left), (hi = p.right);
+  }
+  const x = Math.max(lo, Math.min(hi, f.x));
+  if (x !== f.x) f.vx = 0;
+  return x;
+}
+
 function physics(f: Fighter): void {
   const st = stats(f);
   const { halfWidth: hw, height: h } = body(f);
@@ -735,6 +762,7 @@ function physics(f: Fighter): void {
 
   if (f.grounded) {
     f.x += f.vx + f.lx;
+    if (stopsAtEdge(f)) f.x = clampToEdge(f, px, hw);
     if (f.ly > 0) f.grounded = false; // un colpo verso l'alto stacca da terra
     else if (!(f.y === MAIN.top && overMain(f.x, hw)) && softPlatformUnder(f) < 0) f.grounded = false; // oltre il bordo
     if (f.grounded) return;

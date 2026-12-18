@@ -1,5 +1,5 @@
 import './style.css';
-import { installAudioUnlock, playCountdown, playEvents } from './game/audio';
+import { installAudioUnlock, playCountdown, playEvents, resetAudioState, watchState } from './game/audio';
 import { ROSTER } from './game/characters';
 import { installKeyboard, readControls, toSimInput } from './game/controls';
 import { Cpu } from './game/cpu';
@@ -44,6 +44,7 @@ function startMatch(s: MatchSetup): void {
   paused = false;
   endTimer = 0;
   countdown = COUNT_STEP * 3;
+  resetAudioState();
 }
 
 /** Durante il conto alla rovescia la partita è ferma: si vedono i lottatori, nessuno si muove. */
@@ -104,6 +105,7 @@ function tick(): void {
   const events = step(game, inputs);
   renderer.onEvents(events);
   playEvents(events);
+  watchState(game);
   for (const e of events) if (e.kind === 'ko') hud.show(game.fighters[e.defender].stocks > 0 ? 'K.O.!' : 'GAME!', 70);
   renderer.tickEffects(game);
   hud.tick();
