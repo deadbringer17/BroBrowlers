@@ -1,5 +1,6 @@
 import './style.css';
 import { DUMMY_MODES, dummyInput, installKeyboard, readControls, toSimInput, type DummyMode } from './game/controls';
+import { installAudioUnlock, playHits } from './game/audio';
 import { Cpu } from './game/cpu';
 import { Hud } from './game/hud';
 import { installTouch } from './game/touch';
@@ -39,6 +40,7 @@ const KEY_ACTIONS: Record<string, string> = { KeyH: 'hitbox', KeyP: 'pause', Key
 installKeyboard((code) => actions[KEY_ACTIONS[code]]?.());
 hud.onAction((name) => actions[name]?.());
 installTouch(document.getElementById('touch')!, () => renderer.resize());
+installAudioUnlock();
 
 /** Un frame di simulazione a 60 Hz esatti, indipendente dal refresh dello schermo. */
 function tick(): void {
@@ -53,6 +55,7 @@ function tick(): void {
   replay.push(inputs);
   const events = step(game, inputs);
   renderer.onEvents(events);
+  playHits(events);
   renderer.tickEffects();
   hud.onEvents(events);
 }
