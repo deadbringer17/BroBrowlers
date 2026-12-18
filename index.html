@@ -13,18 +13,20 @@
 <div class="kicker"><i></i> CASCATE DI GIADA</div>
 <h1>ARENA</h1>
 <div class="choose"><button id="prev" aria-label="Precedente">‹</button><div><strong id="name"></strong><small id="skill"></small></div><button id="next" aria-label="Successivo">›</button></div>
-<button class="play" id="start">DUELLO <span>▶</span></button>
-<button id="train">Allenamento libero</button>
+<button class="play" id="start">GIOCA A TURNI <span>▶</span></button>
+<button id="train">Prova su bersaglio fermo</button>
 </div>
-<footer><a href="./arena.html">Scacchiera</a><a href="./classic.html">Classico</a></footer>
+<footer><a href="./realtime.html">Tempo reale</a><a href="./arena.html">Scacchiera</a><a href="./classic.html">Classico</a></footer>
 </section>
 <div id="hud" hidden>
 <header><div class="status"></div><button id="pause" aria-label="Pausa">Ⅱ</button><div class="status right"></div></header>
-<div id="notice"></div>
-<div id="stick"><b></b></div>
 <div id="turn"><button id="ccw" aria-label="Ruota a sinistra">↶</button><button id="cw" aria-label="Ruota a destra">↷</button></div>
-<div id="actions"></div>
-<div id="tips">WASD o clic per muoverti · Q / E per ruotare</div>
+<aside id="panel">
+<div id="round"></div>
+<div id="message" aria-live="polite"></div>
+<div id="choices"></div>
+<div id="buttons"><button id="undo">Annulla</button><button id="go">Conferma</button></div>
+</aside>
 </div>
 <section id="overlay" hidden>
 <div class="kicker">CASCATE DI GIADA</div>
@@ -33,5 +35,5 @@
 <button class="play" id="continue">Riprendi</button>
 <button id="exit">Cambia creatura</button>
 </section>
-<script type="module" src="/src/duel/main.ts"></script>
+<script type="module" src="/src/duel/turns.ts"></script>
 </body></html>

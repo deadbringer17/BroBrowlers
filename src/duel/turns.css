@@ -1,0 +1,152 @@
+#panel {
+  position: absolute;
+  right: 14px;
+  top: 54%;
+  transform: translateY(-50%);
+  background: #091e30f5;
+  box-shadow: 0 6px 24px #08172745;
+  border-radius: 18px;
+  padding: 17px;
+  width: clamp(225px, 25vw, 310px);
+  pointer-events: auto;
+}
+#round {
+  color: #ffdc76;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 13px;
+}
+#message {
+  font-size: 14px;
+  line-height: 1.35;
+  min-height: 54px;
+  margin: 9px 0;
+  color: #ebf7ff;
+}
+#choices,
+#buttons {
+  display: flex;
+  gap: 6px;
+}
+#choices {
+  flex-direction: column;
+}
+#panel button {
+  border-radius: 10px;
+  background: #1f3a50;
+  border: 1px solid #ffffff20;
+  flex: 1;
+  padding: 8px;
+  font-size: 14px;
+}
+#choices button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#choices button.selected {
+  border-color: #ffdc76;
+  background: #564328;
+  color: #ffdc76;
+}
+#panel button:disabled {
+  opacity: 0.45;
+}
+#panel button small {
+  font-size: 11px;
+  color: #c6e4ed;
+  margin: 0;
+}
+#buttons {
+  margin-top: 12px;
+}
+#buttons #go {
+  background: #ffcf56;
+  color: #102334;
+  font-weight: 900;
+  flex: 1.5;
+}
+#hud .status b {
+  height: 10px;
+  background: #6be095;
+}
+#hud .right b {
+  background: #ff7964;
+}
+#turn {
+  left: 8px;
+  top: 40%;
+  display: grid;
+}
+#turn button {
+  min-width: 36px;
+  min-height: 36px;
+}
+@media (orientation: portrait) {
+  #panel {
+    top: auto;
+    bottom: max(6px, env(safe-area-inset-bottom));
+    right: 2%;
+    width: 96%;
+    transform: none;
+    padding: 12px;
+  }
+  #choices {
+    flex-direction: row;
+  }
+  #choices button {
+    flex-direction: column;
+    font-size: 13px;
+    padding: 6px 0;
+    gap: 2px;
+  }
+  #message {
+    min-height: 36px;
+    font-size: 13px;
+    margin: 4px 0;
+  }
+  #turn {
+    display: flex;
+    top: 10%;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #buttons {
+    margin-top: 7px;
+  }
+}
+@media (orientation: landscape) and (max-height: 510px) {
+  #panel {
+    padding: 10px;
+    top: 56%;
+    width: 212px;
+  }
+  #panel button {
+    min-height: 35px;
+    font-size: 13px;
+    padding: 6px;
+  }
+  #buttons {
+    margin-top: 6px;
+  }
+  #message {
+    min-height: 38px;
+    font-size: 12px;
+    margin: 4px 0;
+  }
+  #turn {
+    left: 5px;
+  }
+  #turn button {
+    font-size: 20px;
+  }
+  header {
+    padding-top: 4px;
+  }
+}
+@media (max-width: 500px) {
+  footer {
+    gap: 12px;
+    font-size: 12px;
+  }
+}

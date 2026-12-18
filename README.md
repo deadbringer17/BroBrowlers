@@ -1,5 +1,16 @@
 # Arena · Cascate di Giada
 
+La pagina iniziale propone una sfida a turni simultanei contro la CPU o una prova con bersaglio fermo.
+
+1. Tocca una casella azzurra. Puoi muoverti fino a tre passi o uno solo se a inizio turno i due personaggi sono adiacenti. Puoi anche restare fermo.
+2. Scegli una mossa. Il numero di caselle sul pulsante è la portata dal punto di arrivo. Tocca una casella arancione e verifica l’area rossa. Puoi cambiare mira o annullare prima di confermare.
+3. Conferma per svelare il piano della CPU, già scelto a inizio turno. Il giallo indica la tua area, il rosso quella rivale e il viola la sovrapposizione. Entrambi avanzano di un passo alla volta. Se tentano di entrare nella stessa casella o di scambiarsi di posto, si fermano entrambi.
+4. Le aree scelte restano fisse anche se il percorso viene bloccato. Dopo gli spostamenti, entrambi gli attacchi si risolvono nello stesso istante. Solo chi termina nell’area avversaria subisce danni. È possibile pareggiare per doppio KO.
+
+Usa `node scripts/duel-offline.mjs` per generare il gioco a turni in `dist/Arena.html`. Il menu della versione web conserva anche il [duello in tempo reale](realtime.html).
+
+## Duello in tempo reale
+
 Con `npm run dev` apri la pagina iniziale e scegli Emberback o Fang. In Duello vince chi esaurisce la vita del rivale. In Allenamento libero la CPU rimane ferma. Dal menu puoi anche aprire la [scacchiera esplorabile](arena.html) e il [gioco classico](classic.html).
 
 | Azione | Tastiera | Touch |
@@ -15,7 +26,7 @@ Con `npm run dev` apri la pagina iniziale e scegli Emberback o Fang. In Duello v
 
 La mira si fissa sul rivale all'inizio dell'attacco. Schiva quando vedi il cerchio restringersi. Salta dopo la presa per salire sul rilievo. Le rocce offrono copertura, due cariche spezzano il ponte e il guado rallenta il passo.
 
-La logica del duello in `src/duel/match.ts` usa passi di 1/60 s e coordinate 3D in metri. Riutilizza la griglia, i percorsi e le pose della scacchiera e le hitbox degli attacchi del gioco classico. Per generare il solo duello offline con modelli incorporati, esegui `node scripts/duel-offline.mjs` dopo la build e apri `dist/Arena.html`.
+La logica del duello in `src/duel/match.ts` usa passi di 1/60 s e coordinate 3D in metri. Riutilizza la griglia, i percorsi e le pose della scacchiera e le hitbox degli attacchi del gioco classico.
 
 ## Bro Browlers · Classico
 
