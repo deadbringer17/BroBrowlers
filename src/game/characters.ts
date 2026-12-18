@@ -25,6 +25,7 @@ const LOOKS: Array<Omit<CharacterDef, 'kind' | 'rig' | 'name'>> = [
   { id: 'volt', tagline: 'Pilota elettrico: veloce, sfera a distanza', color: 0x3da2ff, fallback: 0x4f86d9, model: 'models/volt.glb' },
   { id: 'krag', tagline: 'Dinosauro: pesantissimo, morsi e colpi di coda', color: 0x7bd35a, fallback: 0x5f9a4a, model: 'models/krag.glb' },
   { id: 'fang', tagline: 'Lupo: il più rapido, tre salti, balzi feroci', color: 0xb58cff, fallback: 0x8a7aa8, model: 'models/fang.glb' },
+  { id: 'ember', tagline: 'Draghetto: leggero, tre salti, testate, coda e palle di fuoco', color: 0xff4d2e, fallback: 0xd2552f, model: 'models/ember.glb' },
 ];
 
 export const ROSTER: CharacterDef[] = LOOKS.map((l) => {
