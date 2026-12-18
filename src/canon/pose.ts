@@ -1,20 +1,9 @@
-import { SKELETON, type BoneName } from './skeleton';
+import type { BoneDef, Pose, PoseKey, Vec3 } from './rig';
 
 /**
- * Cinematica diretta del manichino. Usa float e trigonometria: si usa SOLO offline (per "cuocere"
+ * Cinematica diretta. Usa float e trigonometria: si usa SOLO offline (per "cuocere"
  * le hitbox in tabelle intere) e nel rendering, MAI nella simulazione.
  */
-export type Vec3 = [number, number, number];
-/** Rotazioni locali in gradi, ordine X poi Y poi Z. */
-export type Pose = Partial<Record<BoneName, Vec3>>;
-
-export interface PoseKey {
-  frame: number;
-  pose: Pose;
-  /** Spostamento del bacino (mm), per affondi e accovacciate. */
-  root?: Vec3;
-}
-
 type Mat3 = number[]; // 3x3, riga per riga
 
 function rotXYZ([rx, ry, rz]: Vec3): Mat3 {
@@ -45,9 +34,10 @@ export interface BoneWorld {
   rot: Mat3;
 }
 
-export function solvePose(pose: Pose, root: Vec3 = [0, 0, 0]): Record<BoneName, BoneWorld> {
-  const out = {} as Record<BoneName, BoneWorld>;
-  for (const b of SKELETON) {
+/** Ossa ordinate con il genitore prima dei figli. */
+export function solvePose(bones: BoneDef[], pose: Pose, root: Vec3 = [0, 0, 0]): Record<string, BoneWorld> {
+  const out: Record<string, BoneWorld> = {};
+  for (const b of bones) {
     const local = rotXYZ(pose[b.name] ?? [0, 0, 0]);
     if (!b.parent) {
       const joint = add(b.offset, root);
@@ -63,7 +53,7 @@ export function solvePose(pose: Pose, root: Vec3 = [0, 0, 0]): Record<BoneName, 
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const lerp3 = (a: Vec3 = [0, 0, 0], b: Vec3 = [0, 0, 0], t: number): Vec3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+export const lerp3 = (a: Vec3 = [0, 0, 0], b: Vec3 = [0, 0, 0], t: number): Vec3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** Posa al frame `f` (anche frazionario), interpolando tra i keyframe. */
@@ -75,9 +65,7 @@ export function sampleKeys(keys: PoseKey[], f: number): { pose: Pose; root: Vec3
     if (f <= b.frame) {
       const t = smooth((f - a.frame) / (b.frame - a.frame));
       const pose: Pose = {};
-      for (const n of new Set([...Object.keys(a.pose), ...Object.keys(b.pose)]) as Set<BoneName>) {
-        pose[n] = lerp3(a.pose[n], b.pose[n], t);
-      }
+      for (const n of new Set([...Object.keys(a.pose), ...Object.keys(b.pose)])) pose[n] = lerp3(a.pose[n], b.pose[n], t);
       return { pose, root: lerp3(a.root, b.root, t) };
     }
   }

@@ -16,7 +16,13 @@ from common import box, cone, cyl, export_glb, join, mat, reset_scene, set_origi
 
 HERE = os.path.dirname(__file__)
 OUT_DIR = os.path.join(HERE, "..", "..", "public", "models")
-REST = {b["name"]: b for b in json.load(open(os.path.join(HERE, "rest-pose.json")))}
+REST = {}
+
+
+def load_rig(rig):
+    """Carica la posa di riposo della corporatura (scritta da `npx tsx scripts/rest-pose.ts`)."""
+    REST.clear()
+    REST.update({b["name"]: b for b in json.load(open(os.path.join(HERE, f"rest-{rig}.json")))})
 
 
 def bl(p):
@@ -66,6 +72,7 @@ def finish(bone, parts):
 
 
 def build(spec):
+    load_rig("biped")
     reset_scene()
     common._materials.clear()
     S = spec
@@ -239,6 +246,9 @@ VOLT = {
 }
 
 if __name__ == "__main__":
+    from beasts import build_fang, build_krag
     os.makedirs(OUT_DIR, exist_ok=True)
     for spec in (BRACE, VOLT):
         build(spec)
+    build_krag()
+    build_fang()

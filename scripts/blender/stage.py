@@ -4,6 +4,8 @@ Uso:  python scripts/blender/stage.py   (con il modulo bpy installato)
 Le misure combaciano con src/sim/stage.ts (metri = millimetri / 1000).
 """
 import math
+
+import bpy  # noqa: E402
 import os
 import random
 import sys
@@ -159,6 +161,14 @@ for i in range(40):
     sea.append(sphere(f"cloud_sea{i}", (x, rnd.uniform(-2, 30), -12 + rnd.uniform(-0.6, 0.6)), rnd.uniform(3, 5), CLOUD,
                       scale=(1.3, 1.0, 0.45), segments=10, rings=6))
 join(sea, "cloud_sea")
+
+# Tutto lo stage è disegnato in "metri vecchi": lo si ingrandisce di 1,8 per le proporzioni del genere
+# (deve restare uguale a src/sim/stage.ts: piattaforma principale ±7,56 m, piattaforme a 2,7 m e 5,22 m).
+WORLD_SCALE = 1.8
+for ob in bpy.context.scene.objects:
+    if ob.parent is None:
+        ob.location = ob.location * WORLD_SCALE
+        ob.scale = ob.scale * WORLD_SCALE
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 export_glb(os.path.abspath(OUT))
