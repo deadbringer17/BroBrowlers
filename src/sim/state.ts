@@ -1,84 +1,85 @@
-import { DIR_ONE, MAX_HP, START_DISTANCE } from './constants';
+import { SHIELD_MAX, STOCKS } from './constants';
+import { SPAWNS } from './stage';
+import type { MoveSlot } from './moves';
 
-export type FighterState =
-  | 'idle' // fermo o camminata
+export type Action =
+  | 'idle' // a terra: fermo o camminata
   | 'crouch'
-  | 'sidestep'
+  | 'jumpsquat'
+  | 'air' // in aria, libero
   | 'attack'
+  | 'landing' // atterraggio (lag)
   | 'hitstun'
-  | 'blockstun'
-  | 'ko';
+  | 'shield'
+  | 'shieldDrop'
+  | 'shieldStun'
+  | 'shieldBreak'
+  | 'roll'
+  | 'spotdodge'
+  | 'airdodge'
+  | 'helpless' // dopo lo speciale su o la schivata aerea: cade senza poter agire fino a terra
+  | 'dead'; // fuori dallo schermo, in attesa di rientrare
 
 export interface Fighter {
-  /** Posizione sul pavimento, mm. */
   x: number;
-  z: number;
-  /** Direzione dello sguardo, intera scalata di DIR_ONE. Bloccata durante attacchi e stun. */
-  fx: number;
-  fz: number;
-  hp: number;
-  state: FighterState;
-  /** Frame trascorsi nello stato corrente (parte da 1). */
-  t: number;
-  moveId: string | null;
-  /** L'attacco corrente ha già colpito (un colpo = un contatto). */
-  hasHit: boolean;
-  /** Frame di stun rimanenti (hitstun o blockstun). */
-  stun: number;
-  /** Frame di freeze rimanenti: durante l'hitstop il lottatore non avanza. */
-  hitstop: number;
-  /** Guardia bassa: vale in accovacciata e nel blockstun da guardia bassa. */
-  low: boolean;
-  /** Velocità di knockback, mm/frame. */
+  y: number;
   vx: number;
-  vz: number;
-  /** Segno del sidestep: +1 verso la sinistra del lottatore, -1 verso la destra. */
-  ssSign: number;
-  /** Input del frame precedente, per riconoscere le pressioni. */
+  vy: number;
+  /** Velocità di lancio (separata dal movimento volontario): decade nel tempo. */
+  lx: number;
+  ly: number;
+  dir: 1 | -1;
+  grounded: boolean;
+  action: Action;
+  /** Frame trascorsi nell'azione corrente (parte da 1). */
+  t: number;
+  /** Durata o stun rimanente, a seconda dell'azione. */
+  timer: number;
+  move: MoveSlot | null;
+  /** Bitmask dei lottatori già colpiti dall'attacco corrente. */
+  hitMask: number;
+  percent: number;
+  stocks: number;
+  hitstop: number;
+  jumpsLeft: number;
+  upSpecialUsed: boolean;
+  fastFalling: boolean;
+  shortHop: boolean;
+  shield: number;
+  invuln: number;
+  /** Ultimo lottatore che ha colpito (per il punteggio), -1 = nessuno. */
+  lastHitBy: number;
   prevInput: number;
-  /** Per ogni pulsante d'attacco, il frame in cui è stato premuto l'ultima volta (-1 = mai). */
+  /** Frame dell'ultima pressione di ATTACK, SPECIAL, JUMP, SHIELD (-1 = mai). */
   pressFrame: number[];
-  /** Ultimo frame in cui è stato premuto DOWN o UP: serve per distinguere tap e tenuto. */
-  depthPressFrame: number;
+  /** Frame in cui è stato premuto GIÙ l'ultima volta (per scendere dalle piattaforme). */
+  downPressFrame: number;
+  /** Piattaforma morbida da ignorare (si sta scendendo), -1 = nessuna. */
+  dropThrough: number;
 }
 
 export interface GameState {
   frame: number;
-  fighters: [Fighter, Fighter];
-  /** Frame rimanenti prima del reset dopo un KO; 0 = round in corso. */
-  koTimer: number;
+  fighters: Fighter[];
+  /** Indice del vincitore, -1 = partita in corso. */
+  winner: number;
+  /** Frame rimanenti prima di ricominciare dopo la fine, 0 = partita in corso. */
+  resetTimer: number;
 }
 
-export function createFighter(x: number, fx: number): Fighter {
+export function createFighter(i: number): Fighter {
+  const s = SPAWNS[i];
   return {
-    x,
-    z: 0,
-    fx,
-    fz: 0,
-    hp: MAX_HP,
-    state: 'idle',
-    t: 1,
-    moveId: null,
-    hasHit: false,
-    stun: 0,
-    hitstop: 0,
-    low: false,
-    vx: 0,
-    vz: 0,
-    ssSign: 0,
-    prevInput: 0,
-    pressFrame: [-1, -1, -1, -1],
-    depthPressFrame: -1,
+    x: s.x, y: 0, vx: 0, vy: 0, lx: 0, ly: 0, dir: s.dir,
+    grounded: true, action: 'idle', t: 1, timer: 0, move: null, hitMask: 0,
+    percent: 0, stocks: STOCKS, hitstop: 0, jumpsLeft: 1, upSpecialUsed: false,
+    fastFalling: false, shortHop: false, shield: SHIELD_MAX, invuln: 0, lastHitBy: -1,
+    prevInput: 0, pressFrame: [-1, -1, -1, -1], downPressFrame: -1, dropThrough: -1,
   };
 }
 
-export function createGame(): GameState {
-  const half = START_DISTANCE / 2;
-  return {
-    frame: 0,
-    fighters: [createFighter(-half, DIR_ONE), createFighter(half, -DIR_ONE)],
-    koTimer: 0,
-  };
+export function createGame(players = 2): GameState {
+  return { frame: 0, fighters: Array.from({ length: players }, (_, i) => createFighter(i)), winner: -1, resetTimer: 0 };
 }
 
 /** Impronta dello stato: due partite con gli stessi input devono avere la stessa. */

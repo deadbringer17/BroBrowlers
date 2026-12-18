@@ -1,10 +1,10 @@
 import type { RawControls } from './controls';
 
 /**
- * Controlli touch per il giocatore 1: una croce analogica a sinistra e 4 tasti a destra.
- * Compaiono al primo tocco (o subito su dispositivi senza mouse).
+ * Controlli touch per il giocatore 1: stick a sinistra, 4 tasti a destra
+ * (Attacco, Speciale, Salto, Scudo). Compaiono al primo tocco.
  */
-const state: RawControls = { left: false, right: false, up: false, down: false, p1: false, p2: false, k1: false, k2: false };
+const state: RawControls = { left: false, right: false, up: false, down: false, attack: false, special: false, jump: false, shield: false };
 let active = false;
 
 export function touchActive(): boolean {
@@ -15,17 +15,19 @@ export function readTouch(): RawControls {
   return state;
 }
 
-const BUTTONS: Array<{ key: 'p1' | 'p2' | 'k1' | 'k2'; label: string; sub: string }> = [
-  { key: 'p1', label: 'P1', sub: 'jab' },
-  { key: 'p2', label: 'P2', sub: 'medio' },
-  { key: 'k1', label: 'K1', sub: 'basso' },
-  { key: 'k2', label: 'K2', sub: 'pesante' },
+type ButtonKey = 'attack' | 'special' | 'jump' | 'shield';
+const BUTTONS: Array<{ key: ButtonKey; label: string }> = [
+  { key: 'special', label: 'B' },
+  { key: 'jump', label: '⤒' },
+  { key: 'attack', label: 'A' },
+  { key: 'shield', label: '◯' },
 ];
+const NAMES: Record<ButtonKey, string> = { attack: 'attacco', special: 'speciale', jump: 'salto', shield: 'scudo' };
 
 export function installTouch(root: HTMLElement, onShow: () => void): void {
   root.innerHTML = `
     <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
-    <div class="pad">${BUTTONS.map((b) => `<button class="tb ${b.key}" data-k="${b.key}">${b.label}<small>${b.sub}</small></button>`).join('')}</div>`;
+    <div class="pad">${BUTTONS.map((b) => `<button class="tb ${b.key}" data-k="${b.key}" aria-label="${NAMES[b.key]}">${b.label}<small>${NAMES[b.key]}</small></button>`).join('')}</div>`;
 
   const show = () => {
     if (active) return;
@@ -36,7 +38,7 @@ export function installTouch(root: HTMLElement, onShow: () => void): void {
   if (matchMedia('(pointer: coarse)').matches) show();
   window.addEventListener('touchstart', show, { passive: true });
 
-  // Croce: 8 direzioni, con zona morta al centro.
+  // Stick: 8 direzioni con zona morta.
   const stick = root.querySelector<HTMLElement>('#stick')!;
   const knob = root.querySelector<HTMLElement>('#knob')!;
   let stickId: number | null = null;
@@ -49,8 +51,7 @@ export function installTouch(root: HTMLElement, onShow: () => void): void {
     const k = len > max ? max / len : 1;
     knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
     const dead = max * 0.3;
-    // Soglia a ~22,5°: le diagonali si attivano solo quando l'altra componente è abbastanza grande.
-    const t = len * 0.38;
+    const t = len * 0.38; // ~22,5°: le diagonali scattano solo se l'altra componente è abbastanza grande
     state.left = len > dead && dx < -t;
     state.right = len > dead && dx > t;
     state.up = len > dead && dy < -t;
@@ -72,7 +73,7 @@ export function installTouch(root: HTMLElement, onShow: () => void): void {
   }
 
   for (const btn of root.querySelectorAll<HTMLElement>('.tb')) {
-    const key = btn.dataset.k as (typeof BUTTONS)[number]['key'];
+    const key = btn.dataset.k as ButtonKey;
     const up = () => {
       state[key] = false;
       btn.classList.remove('on');
