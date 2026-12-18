@@ -1,7 +1,9 @@
 :root { --ink: #fff; --panel: rgba(12, 18, 34, 0.72); --accent: #ffcf3a; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #3a6fc4; color: var(--ink);
-  font: 16px/1.4 Rubik, system-ui, sans-serif; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  font: 16px/1.4 Rubik, system-ui, sans-serif; -webkit-user-select: none; user-select: none; touch-action: manipulation;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+body.playing { touch-action: none; } /* in partita niente zoom o scroll accidentali */
 #app canvas { display: block; }
 #hud { position: fixed; inset: 0; pointer-events: none; display: none; }
 body.playing #hud { display: block; }
@@ -54,8 +56,10 @@ h2 { margin: 0 0 6px; font: 32px/1.1 Bungee, Rubik, sans-serif; }
 /* Controlli touch */
 #touch { position: fixed; inset: 0; pointer-events: none; display: none; touch-action: none; }
 body.touch.playing #touch { display: block; }
+.stickzone { position: absolute; left: 0; bottom: 0; width: 45%; height: 72%; pointer-events: auto; touch-action: none; }
 .stick { position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: 22px; width: 150px; height: 150px;
-  border-radius: 50%; background: #ffffff18; border: 2px solid #ffffff55; pointer-events: auto; touch-action: none; }
+  border-radius: 50%; background: #ffffff18; border: 2px solid #ffffff55; pointer-events: none; }
+.stick.float { bottom: auto; }
 .knob { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: #ffffff66; }
 .pad { position: absolute; right: max(22px, env(safe-area-inset-right)); bottom: 18px; display: grid; grid-template-columns: 70px 70px;
   gap: 10px; pointer-events: auto; touch-action: none; }

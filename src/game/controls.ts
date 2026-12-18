@@ -90,3 +90,31 @@ export function toSimInput(c: RawControls): number {
   if (c.shield) v |= IN.SHIELD;
   return v;
 }
+
+export type PadNav = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'start';
+const prevNav = new Set<string>();
+
+/**
+ * Pulsanti del gamepad appena premuti (fronte di salita), per i menu e la pausa:
+ * croce o levetta per spostarsi, A per confermare, B per tornare indietro, Start per la pausa.
+ */
+export function readPadNav(): PadNav[] {
+  const now = new Set<string>();
+  for (const gp of navigator.getGamepads?.() ?? []) {
+    if (!gp) continue;
+    const b = (i: number) => !!gp.buttons[i]?.pressed;
+    const ax = gp.axes[0] ?? 0;
+    const ay = gp.axes[1] ?? 0;
+    if (b(12) || ay < -0.6) now.add('up');
+    if (b(13) || ay > 0.6) now.add('down');
+    if (b(14) || ax < -0.6) now.add('left');
+    if (b(15) || ax > 0.6) now.add('right');
+    if (b(0)) now.add('confirm');
+    if (b(1)) now.add('back');
+    if (b(9)) now.add('start');
+  }
+  const fresh = [...now].filter((k) => !prevNav.has(k)) as PadNav[];
+  prevNav.clear();
+  for (const k of now) prevNav.add(k);
+  return fresh;
+}

@@ -1,7 +1,7 @@
 import './style.css';
 import { installAudioUnlock, playCountdown, playEvents, resetAudioState, watchState } from './game/audio';
 import { ROSTER } from './game/characters';
-import { installKeyboard, readControls, toSimInput } from './game/controls';
+import { installKeyboard, readControls, readPadNav, toSimInput } from './game/controls';
 import { Cpu } from './game/cpu';
 import { Hud } from './game/hud';
 import { Menu, type MatchSetup } from './game/menu';
@@ -120,6 +120,27 @@ function tick(): void {
   }
 }
 
+/** Gamepad fuori dalla partita: Start = pausa, croce = sposta il focus, A = conferma, B = indietro. */
+function padNavigation(): void {
+  for (const n of readPadNav()) {
+    if (n === 'start') {
+      if (paused && menu.visible) {
+        menu.hide();
+        paused = false;
+      } else openPause();
+      continue;
+    }
+    if (!menu.visible) continue;
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('#menu button')];
+    if (!buttons.length) continue;
+    const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (n === 'up' || n === 'left') buttons[(i - 1 + buttons.length) % buttons.length].focus();
+    else if (n === 'down' || n === 'right') buttons[(i + 1) % buttons.length].focus();
+    else if (n === 'confirm') (buttons[i] ?? buttons[0]).click();
+    else if (n === 'back') buttons.find((b) => /back|quit|resume/.test(b.dataset.go ?? ''))?.click();
+  }
+}
+
 let last = performance.now();
 let acc = 0;
 function loop(now: number): void {
@@ -135,6 +156,7 @@ function loop(now: number): void {
     } else renderer.tickEffects(game);
   }
   if (steps === MAX_STEPS_PER_FRAME) acc = 0;
+  padNavigation();
   renderer.render(game);
   hud.update(game);
   requestAnimationFrame(loop);
