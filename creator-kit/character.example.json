@@ -1,0 +1,13 @@
+{
+  "formatVersion": "0.1",
+  "id": "mio-drago",
+  "name": "Drago di rame",
+  "rig": "chibi",
+  "rigVersion": 1,
+  "model": "model.glb",
+  "base": "ember@1",
+  "moves": {
+    "jab": "ember.claw.jab@1",
+    "neutralB": "ember.fireBreath.neutralB@1"
+  }
+}

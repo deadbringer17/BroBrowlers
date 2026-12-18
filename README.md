@@ -3,12 +3,16 @@
 Picchiaduro a piattaforme da browser, 1 contro 1. Butta l'avversario fuori dallo schermo:
 più danni ha preso (la percentuale), più vola lontano. Tre vite a testa.
 
+**[Arena Creator Kit 0.1](creator-kit/LEGGIMI.md)** · [Scarica lo ZIP](Arena-Kit-v0.1.zip?raw=1) · [Proposta di standard](creator-kit/STANDARD.md)
+
+Apri uno dei quattro scheletri animati in Blender per creare il tuo modello. Il caricamento diretto di personaggi esterni è in fase di progettazione.
+
 - **Simulazione** deterministica a 60 Hz, solo numeri interi (millimetri e frame): `src/sim/`.
-- **Corporature canoniche** (`src/canon/rigs/`): umano (16 ossa), dinosauro (19), quadrupede (20).
+- **Corporature canoniche** (`src/canon/rigs/`): umano (16 ossa), dinosauro (19), quadrupede (20), chibi (18).
   Ogni corporatura ha le sue animazioni; le hitbox vengono "cotte" dalle ossa con `npm run bake`
   → `src/sim/baked-hitboxes.json`. Un lottatore nuovo è una voce di dati in `src/sim/roster.ts`
   (corporatura, statistiche, mosse) più il suo modello Blender.
-- **Lottatori**: Brace e Volt (umani), Krag (dinosauro, pesantissimo), Fang (lupo, tre salti).
+- **Lottatori**: Brace e Volt (umani), Krag (dinosauro, pesantissimo), Fang (lupo, tre salti), Emberback (draghetto).
 - **Galleria di sviluppo**: con `npm run dev` apri `/gallery.html?f=krag` per vedere tutte le mosse
   di un lottatore al frame d'impatto, con le hitbox.
 - **Grafica** in Three.js; lo stage e i lottatori sono modellati in **Blender** da script

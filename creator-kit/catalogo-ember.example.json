@@ -1,0 +1,178 @@
+{
+  "ember.claw.jab@1": {
+    "slot": "jab",
+    "name": "Artiglio di brace",
+    "anim": "claw",
+    "damage": 2
+  },
+  "ember.jab2.jab2@1": {
+    "slot": "jab2",
+    "name": "Doppia zampata",
+    "anim": "jab2",
+    "damage": 2
+  },
+  "ember.headbutt.jab3@1": {
+    "slot": "jab3",
+    "name": "Testata finale",
+    "anim": "headbutt",
+    "damage": 5
+  },
+  "ember.headbutt.ftilt@1": {
+    "slot": "ftilt",
+    "name": "Testata",
+    "anim": "headbutt",
+    "damage": 8
+  },
+  "ember.hornUp.utilt@1": {
+    "slot": "utilt",
+    "name": "Cresta in alto",
+    "anim": "hornUp",
+    "damage": 7
+  },
+  "ember.lowKick.dtilt@1": {
+    "slot": "dtilt",
+    "name": "Calcetto basso",
+    "anim": "lowKick",
+    "damage": 5
+  },
+  "ember.headbutt.dashAttack@1": {
+    "slot": "dashAttack",
+    "name": "Carica a testa bassa",
+    "anim": "headbutt",
+    "damage": 9,
+    "special": {
+      "kind": "lunge",
+      "speed": 180
+    }
+  },
+  "ember.skullBash.fsmash@1": {
+    "slot": "fsmash",
+    "name": "Testata tonante",
+    "anim": "skullBash",
+    "damage": 16
+  },
+  "ember.hornUp.usmash@1": {
+    "slot": "usmash",
+    "name": "Eruzione di cresta",
+    "anim": "hornUp",
+    "damage": 14
+  },
+  "ember.tailSpin.dsmash@1": {
+    "slot": "dsmash",
+    "name": "Trottola di coda",
+    "anim": "tailSpin",
+    "damage": 12
+  },
+  "ember.tailSpin.nair@1": {
+    "slot": "nair",
+    "name": "Coda rotante",
+    "anim": "tailSpin",
+    "damage": 7
+  },
+  "ember.headbutt.fair@1": {
+    "slot": "fair",
+    "name": "Testata aerea",
+    "anim": "headbutt",
+    "damage": 9
+  },
+  "ember.tailWhip.bair@1": {
+    "slot": "bair",
+    "name": "Frustata di coda",
+    "anim": "tailWhip",
+    "damage": 12
+  },
+  "ember.hornUp.uair@1": {
+    "slot": "uair",
+    "name": "Cresta al cielo",
+    "anim": "hornUp",
+    "damage": 8
+  },
+  "ember.stomp.dair@1": {
+    "slot": "dair",
+    "name": "Pestone",
+    "anim": "stomp",
+    "damage": 10
+  },
+  "ember.fireBreath.neutralB@1": {
+    "slot": "neutralB",
+    "name": "Soffio di fuoco",
+    "anim": "fireBreath",
+    "damage": 7,
+    "special": {
+      "kind": "projectile",
+      "speed": 120,
+      "life": 40,
+      "radius": 200,
+      "height": 940,
+      "gravity": 2
+    }
+  },
+  "ember.emberRush.sideB@1": {
+    "slot": "sideB",
+    "name": "Razzo di brace",
+    "anim": "emberRush",
+    "damage": 10,
+    "special": {
+      "kind": "lunge",
+      "speed": 230,
+      "hover": true
+    }
+  },
+  "ember.flareRise.upB@1": {
+    "slot": "upB",
+    "name": "Ascesa di fuoco",
+    "anim": "flareRise",
+    "damage": 6,
+    "special": {
+      "kind": "recovery",
+      "lift": 360,
+      "drift": 90
+    }
+  },
+  "ember.diveKick.downB@1": {
+    "slot": "downB",
+    "name": "Meteora",
+    "anim": "diveKick",
+    "damage": 10,
+    "special": {
+      "kind": "pound",
+      "speed": 250
+    }
+  },
+  "ember.counterStrike.counterHit@1": {
+    "slot": "counterHit",
+    "name": "Contro-testata",
+    "anim": "counterStrike",
+    "damage": 8
+  },
+  "ember.grab.grab@1": {
+    "slot": "grab",
+    "name": "Presa",
+    "anim": "grab",
+    "damage": 0
+  },
+  "ember.throwF.fthrow@1": {
+    "slot": "fthrow",
+    "name": "Spinta",
+    "anim": "throwF",
+    "damage": 7
+  },
+  "ember.throwB.bthrow@1": {
+    "slot": "bthrow",
+    "name": "Lancio di coda",
+    "anim": "throwB",
+    "damage": 9
+  },
+  "ember.throwU.uthrow@1": {
+    "slot": "uthrow",
+    "name": "Lancio in alto",
+    "anim": "throwU",
+    "damage": 6
+  },
+  "ember.throwD.dthrow@1": {
+    "slot": "dthrow",
+    "name": "Schiacciata",
+    "anim": "throwD",
+    "damage": 6
+  }
+}

@@ -1,0 +1,261 @@
+{
+  "rig": "biped",
+  "body": {
+    "halfWidth": 280,
+    "height": 1800,
+    "crouchHeight": 1200
+  },
+  "bones": [
+    {
+      "name": "hips",
+      "parent": null,
+      "joint": [
+        0,
+        1000,
+        0
+      ],
+      "end": [
+        0,
+        1100,
+        0
+      ]
+    },
+    {
+      "name": "spine",
+      "parent": "hips",
+      "joint": [
+        0,
+        1100,
+        0
+      ],
+      "end": [
+        0,
+        1300,
+        0
+      ]
+    },
+    {
+      "name": "chest",
+      "parent": "spine",
+      "joint": [
+        0,
+        1300,
+        0
+      ],
+      "end": [
+        0,
+        1520,
+        0
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "chest",
+      "joint": [
+        0,
+        1550,
+        0
+      ],
+      "end": [
+        0,
+        1730,
+        0
+      ]
+    },
+    {
+      "name": "upperArmL",
+      "parent": "chest",
+      "joint": [
+        190,
+        1500,
+        0
+      ],
+      "end": [
+        190,
+        1210,
+        0
+      ]
+    },
+    {
+      "name": "foreArmL",
+      "parent": "upperArmL",
+      "joint": [
+        190,
+        1210,
+        0
+      ],
+      "end": [
+        190,
+        950,
+        0
+      ]
+    },
+    {
+      "name": "handL",
+      "parent": "foreArmL",
+      "joint": [
+        190,
+        950,
+        0
+      ],
+      "end": [
+        190,
+        860,
+        0
+      ]
+    },
+    {
+      "name": "upperArmR",
+      "parent": "chest",
+      "joint": [
+        -190,
+        1500,
+        0
+      ],
+      "end": [
+        -190,
+        1210,
+        0
+      ]
+    },
+    {
+      "name": "foreArmR",
+      "parent": "upperArmR",
+      "joint": [
+        -190,
+        1210,
+        0
+      ],
+      "end": [
+        -190,
+        950,
+        0
+      ]
+    },
+    {
+      "name": "handR",
+      "parent": "foreArmR",
+      "joint": [
+        -190,
+        950,
+        0
+      ],
+      "end": [
+        -190,
+        860,
+        0
+      ]
+    },
+    {
+      "name": "thighL",
+      "parent": "hips",
+      "joint": [
+        100,
+        950,
+        0
+      ],
+      "end": [
+        100,
+        500,
+        0
+      ]
+    },
+    {
+      "name": "shinL",
+      "parent": "thighL",
+      "joint": [
+        100,
+        500,
+        0
+      ],
+      "end": [
+        100,
+        70,
+        0
+      ]
+    },
+    {
+      "name": "footL",
+      "parent": "shinL",
+      "joint": [
+        100,
+        70,
+        0
+      ],
+      "end": [
+        100,
+        30,
+        140
+      ]
+    },
+    {
+      "name": "thighR",
+      "parent": "hips",
+      "joint": [
+        -100,
+        950,
+        0
+      ],
+      "end": [
+        -100,
+        500,
+        0
+      ]
+    },
+    {
+      "name": "shinR",
+      "parent": "thighR",
+      "joint": [
+        -100,
+        500,
+        0
+      ],
+      "end": [
+        -100,
+        70,
+        0
+      ]
+    },
+    {
+      "name": "footR",
+      "parent": "shinR",
+      "joint": [
+        -100,
+        70,
+        0
+      ],
+      "end": [
+        -100,
+        30,
+        140
+      ]
+    }
+  ],
+  "animations": [
+    "jab",
+    "jab2",
+    "jab3",
+    "midPunch",
+    "lowKick",
+    "heavyKick",
+    "upper",
+    "backKick",
+    "stomp",
+    "haymaker",
+    "overhead",
+    "splitKick",
+    "flyingKick",
+    "spinKick",
+    "palmBlast",
+    "shoulderCharge",
+    "risingFist",
+    "counter",
+    "counterStrike",
+    "diveKick",
+    "grab",
+    "throwF",
+    "throwB",
+    "throwU",
+    "throwD"
+  ]
+}
