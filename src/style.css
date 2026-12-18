@@ -1,0 +1,18 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1d22; color: #e6e6e6;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+#app canvas { display: block; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+.bars { position: absolute; top: 16px; left: 24px; right: 24px; display: flex; gap: 48px; }
+.bar { flex: 1; height: 18px; background: #3a1d1d; border: 2px solid #ddd; position: relative; }
+.bar .fill { height: 100%; width: 100%; background: linear-gradient(#ffd34d, #e8a317); transition: width 0.12s; }
+.bar.right .fill { margin-left: auto; }
+.bar span { position: absolute; top: 22px; font-weight: bold; }
+.bar.right span { right: 0; }
+.banner { position: absolute; top: 30%; width: 100%; text-align: center; font-size: 64px; font-weight: 900;
+  letter-spacing: 4px; text-shadow: 0 4px 0 #000; }
+.panel { position: absolute; margin: 0; padding: 8px 10px; background: rgba(0,0,0,0.55); font-size: 12px;
+  line-height: 1.45; border-radius: 4px; }
+.debug { left: 16px; top: 64px; }
+.log { right: 16px; top: 64px; min-width: 330px; }
+.help { left: 16px; bottom: 16px; }
+.framedata { right: 16px; bottom: 16px; }
