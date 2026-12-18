@@ -149,3 +149,31 @@ def export_glb(path):
 
 def deg(x):
     return math.radians(x)
+
+
+def ellipsoid(name, a, b, rw, rh, material, segments=16, rings=10, extend=0.0):
+    """Ellissoide lungo il segmento a→b (raggi rw in larghezza, rh in altezza), allungato di `extend` per lato."""
+    from mathutils import Vector
+    va, vb = Vector(a), Vector(b)
+    d = vb - va
+    length = d.length + 2 * extend
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=rings, radius=1, location=(va + vb) / 2)
+    o = bpy.context.active_object
+    o.rotation_mode = "QUATERNION"
+    o.scale = (rw, rh, length / 2)
+    o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d.normalized())
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    return _finish(o, name, material, True)
+
+
+def cone_along(name, base, tip, radius, material, verts=8):
+    """Cono con la base in `base` e la punta in `tip` (spine, denti, artigli, orecchie)."""
+    from mathutils import Vector
+    vb, vt = Vector(base), Vector(tip)
+    d = vt - vb
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=radius, radius2=0, depth=d.length, location=(vb + vt) / 2)
+    o = bpy.context.active_object
+    o.rotation_mode = "QUATERNION"
+    o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d.normalized())
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    return _finish(o, name, material, False)

@@ -4,8 +4,13 @@ Picchiaduro a piattaforme da browser, 1 contro 1. Butta l'avversario fuori dallo
 più danni ha preso (la percentuale), più vola lontano. Tre vite a testa.
 
 - **Simulazione** deterministica a 60 Hz, solo numeri interi (millimetri e frame): `src/sim/`.
-- **Manichino canonico** (16 ossa): le mosse sono animate una volta sul manichino e le hitbox
-  vengono "cotte" dalle ossa con `npm run bake` → `src/sim/baked-hitboxes.json`.
+- **Corporature canoniche** (`src/canon/rigs/`): umano (16 ossa), dinosauro (19), quadrupede (20).
+  Ogni corporatura ha le sue animazioni; le hitbox vengono "cotte" dalle ossa con `npm run bake`
+  → `src/sim/baked-hitboxes.json`. Un lottatore nuovo è una voce di dati in `src/sim/roster.ts`
+  (corporatura, statistiche, mosse) più il suo modello Blender.
+- **Lottatori**: Brace e Volt (umani), Krag (dinosauro, pesantissimo), Fang (lupo, tre salti).
+- **Galleria di sviluppo**: con `npm run dev` apri `/gallery.html?f=krag` per vedere tutte le mosse
+  di un lottatore al frame d'impatto, con le hitbox.
 - **Grafica** in Three.js; lo stage e i lottatori sono modellati in **Blender** da script
   (`scripts/blender/`) ed esportati in `public/models/*.glb`.
 - Si gioca da tastiera, gamepad o touch (telefono in orizzontale), contro la CPU (3 livelli) o in 2.
@@ -43,6 +48,14 @@ modellato nella posa di riposo. Niente codice: il gioco muove i pezzi con le pos
 | Attacco (direzione + attacco = mossa diversa) | J | Numpad1 o , | X | A |
 | Speciale (su + speciale = recupero) | K | Numpad2 o . | B | B |
 | Scudo (+ direzione = rotolata / schivata) | L o Shift sx | Numpad3 o Shift dx | dorsali | ◯ |
+
+## Mosse
+
+- **Attacco** da fermo (premuto più volte = combo), avanti, su, giù, in corsa e in aria (5 aeree).
+- **Tieni premuto attacco** con una direzione: attacco smash caricato (fino a +40% di danno).
+- **Speciale**: da fermo, di lato, giù, su (recupero). Proiettili, cariche, contrattacco, picchiate.
+- **Scudo + attacco**: presa. Attacco colpisce chi tieni, una direzione lo lancia (4 lanci).
+- **Bordo**: cadendo vicino ci si aggrappa. Su = risali, salto, attacco, scudo = rotola, giù = lasciati cadere.
 
 ## Regole
 

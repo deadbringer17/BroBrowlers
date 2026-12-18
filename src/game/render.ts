@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { HALF_WIDTH, SHIELD_MAX } from '../sim/constants';
-import { MOVES, phaseAt } from '../sim/moves';
+import { SHIELD_MAX } from '../sim/constants';
+import { phaseAt } from '../sim/moves';
 import { BLAST, MAIN, PLATFORMS } from '../sim/stage';
 import type { Fighter, GameState } from '../sim/state';
-import { hitboxCenter, hurtHeight, isIntangible, type GameEvent } from '../sim/step';
+import { halfWidthOf, hitboxes, hurtHeight, isIntangible, moveOf, type GameEvent } from '../sim/step';
 import type { CharacterDef } from './characters';
 import { Mannequin } from './mannequin';
 
@@ -62,6 +62,7 @@ export class Renderer {
   private stageFallback = new THREE.Group();
   private lastRender = performance.now();
   showBoxes = false;
+  private shots: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>[] = [];
 
   constructor(container: HTMLElement) {
     // Sui telefoni (schermo touch) si risparmia GPU: meno pixel e ombre più leggere.
@@ -140,7 +141,7 @@ export class Renderer {
   }
 
   private makeView(def: CharacterDef): FighterView {
-    const man = new Mannequin(def.fallback);
+    const man = new Mannequin(def.rig, def.fallback);
     this.scene.add(man.group);
     void loadModel(def.model).then((g) => g && man.useModel(g.clone(true)));
 
@@ -249,8 +250,32 @@ export class Renderer {
     const dt = Math.min(0.1, (now - this.lastRender) / 1000);
     this.lastRender = now;
     s.fighters.forEach((f, i) => this.views[i] && this.drawFighter(this.views[i], f, dt));
+    this.drawProjectiles(s);
     this.updateCamera(s, dt);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Proiettili: sfere luminose del colore di chi le ha lanciate, che pulsano. */
+  private drawProjectiles(s: GameState): void {
+    while (this.shots.length < s.projectiles.length) {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 16, 12),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissiveIntensity: 2.2, transparent: true, opacity: 0.75, depthWrite: false }),
+      );
+      this.scene.add(m);
+      this.shots.push(m);
+    }
+    this.shots.forEach((m, i) => {
+      const p = s.projectiles[i];
+      m.visible = !!p;
+      if (!p) return;
+      const c = this.views[p.owner]?.def.color ?? 0xffffff;
+      m.material.color.setHex(c);
+      m.material.emissive.setHex(c);
+      m.position.set(p.x * MM, p.y * MM, 0.2);
+      m.scale.setScalar(p.r * MM * (0.85 + Math.sin(performance.now() * 0.03 + i) * 0.12));
+      m.material.opacity = Math.min(0.8, p.life / 10);
+    });
   }
 
   private drawFighter(v: FighterView, f: Fighter, dt: number): void {
@@ -261,29 +286,30 @@ export class Renderer {
     v.man.setOpacity(blink ? 0.45 : 1);
 
     v.marker.visible = f.action !== 'dead';
-    v.marker.position.set(f.x * MM, f.y * MM + 2.25 + Math.sin(performance.now() * 0.005) * 0.05, 0);
+    v.marker.position.set(f.x * MM, f.y * MM + hurtHeight(f) * MM + 0.45 + Math.sin(performance.now() * 0.005) * 0.05, 0);
 
     const shielding = f.action === 'shield' || f.action === 'shieldStun';
     v.shield.visible = shielding;
     if (shielding) {
-      const k = 0.45 + 0.65 * (f.shield / SHIELD_MAX);
+      const size = Math.max(hurtHeight(f), halfWidthOf(f) * 2) * MM * 0.6;
+      const k = (0.45 + 0.65 * (f.shield / SHIELD_MAX)) * size;
       v.shield.scale.setScalar(k);
-      v.shield.position.set(f.x * MM, f.y * MM + 0.85, 0);
+      v.shield.position.set(f.x * MM, f.y * MM + hurtHeight(f) * MM * 0.47, 0);
     }
 
     v.hurt.visible = this.showBoxes && f.action !== 'dead';
     if (v.hurt.visible) {
       const h = hurtHeight(f) * MM;
-      v.hurt.scale.set(HALF_WIDTH * 2 * MM, h, 1);
+      v.hurt.scale.set(halfWidthOf(f) * 2 * MM, h, 1);
       v.hurt.position.set(f.x * MM, f.y * MM + h / 2, 0.9);
       v.hurt.material.color.setHex(isIntangible(f) ? 0x5ab0ff : 0x3ddc84);
     }
     v.hit.visible = false;
     if (this.showBoxes && f.action === 'attack' && f.move) {
-      const m = MOVES[f.move];
+      const m = moveOf(f)!;
       const phase = phaseAt(m, f.t);
-      if (phase !== 'recovery') {
-        const c = hitboxCenter(f, m);
+      const c = hitboxes(f, m)[0];
+      if (phase !== 'recovery' && c) {
         v.hit.visible = true;
         v.hit.position.set(c.x * MM, c.y * MM, 1);
         v.hit.scale.setScalar(c.r * MM);

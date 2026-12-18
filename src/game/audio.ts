@@ -31,7 +31,7 @@ export function installAudioUnlock(): void {
 
 export function playEvents(events: GameEvent[]): void {
   if (!ctx || !noise || !master || ctx.state !== 'running') return;
-  for (const e of events) (e.kind === 'hit' ? hit : e.kind === 'ko' ? ko : block)(ctx, noise, master, e);
+  for (const e of events) (e.kind === 'hit' || e.kind === 'counter' ? hit : e.kind === 'ko' ? ko : block)(ctx, noise, master, e);
 }
 
 function ko(ac: AudioContext, buf: AudioBuffer, out: AudioNode): void {

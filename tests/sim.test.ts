@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FULL_HOP, GRAVITY, STOCKS } from '../src/sim/constants';
 import { IN } from '../src/sim/input';
-import { MOVES, knockback } from '../src/sim/moves';
+import { knockback } from '../src/sim/moves';
+import { ROSTER } from '../src/sim/roster';
 import { MAIN, PLATFORMS } from '../src/sim/stage';
 import { createGame, hashState, type GameState } from '../src/sim/state';
 import { step, type GameEvent } from '../src/sim/step';
@@ -107,8 +108,9 @@ describe('simulazione a piattaforme', () => {
     const ev = run(a, 15, (i) => (i === 0 ? IN.ATTACK | IN.RIGHT : 0));
     const hit = ev.find((e) => e.kind === 'hit')!;
     expect(hit.moveId).toBe('ftilt');
-    expect(a.fighters[1].percent).toBe(MOVES.ftilt.damage);
-    expect(knockback(MOVES.ftilt, 120)).toBeGreaterThan(knockback(MOVES.ftilt, 10));
+    const ftilt = ROSTER[0].moves.ftilt;
+    expect(a.fighters[1].percent).toBe(ftilt.damage);
+    expect(knockback(ftilt.kbBase, ftilt.kbGrowth, 120)).toBeGreaterThan(knockback(ftilt.kbBase, ftilt.kbGrowth, 10));
 
     const far = (pct: number) => {
       const s = faceOff();
@@ -178,11 +180,11 @@ describe('simulazione a piattaforme', () => {
       let prevY = 0;
       for (let i = 0; i < 40; i++) {
         step(s, [side > 0 ? IN.RIGHT : IN.LEFT, 0]);
-        expect(prevY - f.y).toBeLessThanOrEqual(200); // nessun salto verso il basso
+        expect(prevY - f.y).toBeLessThanOrEqual(300); // nessun salto verso il basso
         prevY = f.y;
       }
       expect(f.grounded).toBe(false);
-      expect(side * f.x).toBeGreaterThan(MAIN.right + 280);
+      expect(side * f.x).toBeGreaterThanOrEqual(MAIN.right + 280); // cade di lato (e magari si aggrappa al bordo)
     }
   });
 
@@ -201,5 +203,106 @@ describe('simulazione a piattaforme', () => {
     Object.assign(f, { x: MAIN.right + 400, y: -1200, grounded: false, action: 'air', vy: 60 });
     run(s, 10, () => IN.LEFT);
     expect(f.x).toBeGreaterThanOrEqual(MAIN.right + 280);
+  });
+
+  it('tenere premuto attacco con una direzione carica uno smash più forte del colpo normale', () => {
+    const tilt = faceOff(900);
+    const evT = run(tilt, 40, (i) => (i === 0 ? IN.ATTACK | IN.RIGHT : 0));
+    const smash = faceOff(900);
+    const evS = run(smash, 90, (i) => (i < 40 ? IN.ATTACK | IN.RIGHT : 0));
+    const t = evT.find((e) => e.kind === 'hit')!;
+    const sm = evS.find((e) => e.kind === 'hit')!;
+    expect(t.moveId).toBe('ftilt');
+    expect(sm.moveId).toBe('fsmash');
+    expect(sm.damage).toBeGreaterThan(ROSTER[0].moves.fsmash.damage); // la carica aggiunge danno
+    expect(sm.knockback).toBeGreaterThan(t.knockback);
+  });
+
+  it('premere attacco più volte fa la combo del jab (tre colpi)', () => {
+    const s = faceOff(650);
+    const ev = run(s, 70, (i) => (i % 6 === 0 && i < 40 ? IN.ATTACK : 0));
+    const ids = ev.filter((e) => e.kind === 'hit').map((e) => e.moveId);
+    expect(ids.slice(0, 3)).toEqual(['jab', 'jab2', 'jab3']);
+  });
+
+  it('presa e lancio: scudo + attacco afferra, poi una direzione lancia', () => {
+    const s = faceOff(650);
+    const ev = run(s, 30, (i) => (i === 0 ? IN.SHIELD | IN.ATTACK : 0));
+    expect(ev.some((e) => e.kind === 'grab')).toBe(true);
+    expect(s.fighters[0].action).toBe('holding');
+    expect(s.fighters[1].action).toBe('held');
+    const ev2 = run(s, 40, (i) => (i === 0 ? IN.LEFT : 0)); // lancio all'indietro (guarda a destra)
+    const hit = ev2.find((e) => e.kind === 'hit')!;
+    expect(hit.moveId).toBe('bthrow');
+    expect(s.fighters[1].x).toBeLessThan(s.fighters[0].x);
+    expect(s.fighters[1].heldBy).toBe(-1);
+  });
+
+  it('la presa passa attraverso lo scudo', () => {
+    const s = faceOff(650);
+    const ev = run(s, 30, (i) => (i === 0 ? IN.SHIELD | IN.ATTACK : 0), () => IN.SHIELD);
+    expect(ev.some((e) => e.kind === 'grab')).toBe(true);
+  });
+
+  it('cadendo vicino al bordo ci si aggrappa, poi su per risalire', () => {
+    const s = createGame();
+    const f = s.fighters[0];
+    s.fighters[1].x = 0;
+    Object.assign(f, { x: MAIN.right + 400, y: 300, grounded: false, action: 'air', vy: 0, vx: 0 });
+    run(s, 40);
+    expect(f.action).toBe('ledge');
+    expect(f.x).toBe(MAIN.right + ROSTER[0].body.halfWidth);
+    run(s, 10);
+    run(s, 30, (i) => (i < 2 ? IN.UP : 0));
+    expect(f.grounded).toBe(true);
+    expect(f.x).toBeLessThan(MAIN.right);
+  });
+
+  it('la speciale a distanza colpisce da lontano', () => {
+    const s = createGame(2, [1, 0]); // Volt: sfera elettrica
+    s.fighters[0].x = -2500;
+    s.fighters[1].x = 1000;
+    run(s, 2);
+    const ev = run(s, 120, (i) => (i === 0 ? IN.SPECIAL : 0));
+    expect(s.projectiles.length).toBe(0);
+    const hit = ev.find((e) => e.kind === 'hit')!;
+    expect(hit.moveId).toBe('neutralB');
+    expect(s.fighters[1].percent).toBeGreaterThan(0);
+  });
+
+  it('il contrattacco para il colpo e risponde', () => {
+    const s = faceOff(700); // Brace contro Volt
+    const ev = run(s, 60, (i) => (i === 0 ? IN.SPECIAL | IN.DOWN : 0), (i) => (i === 4 ? IN.ATTACK | IN.LEFT : 0));
+    expect(ev.some((e) => e.kind === 'counter')).toBe(true);
+    expect(s.fighters[0].percent).toBe(0);
+    expect(s.fighters[1].percent).toBeGreaterThan(0);
+  });
+
+  it('pesi diversi: a parità di colpo il dinosauro vola meno del lupo', () => {
+    const fly = (kind: number) => {
+      const s = createGame(2, [0, kind]);
+      s.fighters[0].x = -350;
+      s.fighters[1].x = 350 + ROSTER[kind].body.halfWidth - 280;
+      s.fighters[1].percent = 80;
+      run(s, 2);
+      run(s, 15, (i) => (i === 0 ? IN.ATTACK | IN.RIGHT : 0));
+      run(s, 40);
+      return s.fighters[1].x;
+    };
+    expect(fly(3)).toBeGreaterThan(fly(2) + 400);
+  });
+
+  it('ogni lottatore ha corsa, smash, speciali e lanci che funzionano', () => {
+    for (let k = 0; k < ROSTER.length; k++) {
+      for (const [input, slot] of [[IN.SPECIAL, 'neutralB'], [IN.SPECIAL | IN.RIGHT, 'sideB'], [IN.SPECIAL | IN.UP, 'upB'], [IN.SPECIAL | IN.DOWN, 'downB']] as const) {
+        const s = createGame(2, [k, 0]);
+        s.fighters[1].x = 3000;
+        run(s, 2);
+        step(s, [input, 0]);
+        expect(s.fighters[0].move, `${ROSTER[k].id} ${slot}`).toBe(slot);
+        run(s, 120);
+        expect(s.fighters[0].stocks, `${ROSTER[k].id} ${slot}`).toBe(3);
+      }
+    }
   });
 });

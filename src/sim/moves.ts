@@ -1,69 +1,80 @@
 import baked from './baked-hitboxes.json';
 
 /**
- * Un colpo = dati di gioco (danno, knockback, angolo) scritti qui
- * + frame data e hitbox CANONICI che arrivano dall'animazione del manichino,
- * già "cotti" in interi in `baked-hitboxes.json` (vedi src/canon/ e `npm run bake`).
- * Più animazioni possono essere riusate da colpi diversi (es. lo stesso calcio a terra e in aria).
+ * Le mosse. Ogni lottatore assegna a ogni "slot" un'animazione della sua corporatura
+ * (frame data e hitbox cotti in `baked-hitboxes.json`) più i suoi dati di gioco.
  */
 export type MoveSlot =
-  | 'jab' | 'ftilt' | 'utilt' | 'dtilt'
+  | 'jab' | 'jab2' | 'jab3' | 'ftilt' | 'utilt' | 'dtilt' | 'dashAttack'
+  | 'fsmash' | 'usmash' | 'dsmash'
   | 'nair' | 'fair' | 'bair' | 'uair' | 'dair'
-  | 'upSpecial';
+  | 'neutralB' | 'sideB' | 'upB' | 'downB' | 'counterHit'
+  | 'grab' | 'fthrow' | 'bthrow' | 'uthrow' | 'dthrow';
 
-export interface MoveData {
-  id: MoveSlot;
-  name: string;
+export const AERIAL_SLOTS: readonly MoveSlot[] = ['nair', 'fair', 'bair', 'uair', 'dair'];
+export const SMASH_SLOTS: readonly MoveSlot[] = ['fsmash', 'usmash', 'dsmash'];
+export const THROW_SLOTS: readonly MoveSlot[] = ['fthrow', 'bthrow', 'uthrow', 'dthrow'];
+
+/** Direzioni di lancio intere (scala 1024), x positiva = davanti all'attaccante. */
+export const ANGLES = {
+  low: [985, 280],
+  mid: [840, 586],
+  diag: [724, 724],
+  up: [178, 1008],
+  back: [-800, 640],
+  backLow: [-940, 400],
+  spike: [178, -1008],
+  pop: [400, 943],
+} as const satisfies Record<string, readonly [number, number]>;
+export type AngleName = keyof typeof ANGLES;
+
+/** Comportamenti speciali, tutti a interi. */
+export type Special =
+  | { kind: 'projectile'; speed: number; life: number; radius: number; height: number; gravity?: number }
+  | { kind: 'lunge'; speed: number; hover?: boolean }
+  | { kind: 'recovery'; lift: number; drift: number }
+  | { kind: 'pound'; speed: number }
+  | { kind: 'counter' };
+
+export interface MoveSpec {
   anim: string;
-  aerial: boolean;
-  startup: number; // numero del primo frame attivo
-  active: number;
-  recovery: number;
-  damage: number; // percentuale
-  /** Knockback = base + percentuale_dopo_il_colpo × growth / 100 (mm/frame). */
+  name: string;
+  damage: number;
   kbBase: number;
   kbGrowth: number;
-  /** Direzione del lancio, intera scalata di 1024, con x positiva = "davanti all'attaccante". */
-  angle: [number, number];
-  /**
-   * Hitbox per ogni frame (indice = frame - 1): [frame, x, y, z, raggio] in spazio personaggio.
-   * In vista laterale contano y (altezza) e z (avanti).
-   */
+  angle: AngleName;
+  special?: Special;
+  /** Solo per i lanci: frame in cui la vittima parte. */
+  release?: number;
+}
+
+export interface MoveData extends Omit<MoveSpec, 'angle'> {
+  id: MoveSlot;
+  aerial: boolean;
+  startup: number;
+  active: number;
+  recovery: number;
+  angle: readonly [number, number];
+  /** Riga per frame (indice = frame − 1): [frame, x, y, z, r, x, y, z, r, ...]. */
   hitboxes: ReadonlyArray<readonly number[]>;
 }
 
 type BakedMove = { startup: number; active: number; recovery: number; frames: number[][] };
+type BakedRig = { body: { halfWidth: number; height: number; crouchHeight: number }; anims: Record<string, BakedMove> };
+export const BAKED = baked.rigs as Record<string, BakedRig>;
 
-function move(g: Omit<MoveData, 'startup' | 'active' | 'recovery' | 'hitboxes'>): MoveData {
-  const b = (baked.moves as Record<string, BakedMove>)[g.anim];
-  if (!b) throw new Error(`Animazione ${g.anim} mancante: esegui npm run bake`);
-  return { ...g, startup: b.startup, active: b.active, recovery: b.recovery, hitboxes: b.frames };
+export function resolveMoves(rig: string, specs: Record<MoveSlot, MoveSpec>): Record<MoveSlot, MoveData> {
+  const out = {} as Record<MoveSlot, MoveData>;
+  for (const [slot, s] of Object.entries(specs) as Array<[MoveSlot, MoveSpec]>) {
+    const b = BAKED[rig]?.anims[s.anim];
+    if (!b) throw new Error(`Animazione ${rig}/${s.anim} mancante: esegui npm run bake`);
+    out[slot] = {
+      ...s, id: slot, aerial: AERIAL_SLOTS.includes(slot) || slot === 'upB',
+      startup: b.startup, active: b.active, recovery: b.recovery, angle: ANGLES[s.angle], hitboxes: b.frames,
+    };
+  }
+  return out;
 }
-
-/** Angoli comodi, già convertiti in vettori interi (niente trigonometria a runtime). */
-const A = {
-  low: [985, 280] as [number, number], // ~16°
-  mid: [840, 586] as [number, number], // ~35°
-  diag: [724, 724] as [number, number], // 45°
-  up: [178, 1008] as [number, number], // ~80°
-  back: [-800, 640] as [number, number], // all'indietro e in alto
-  spike: [178, -1008] as [number, number], // verso il basso
-};
-
-export const MOVES: Record<MoveSlot, MoveData> = {
-  jab: move({ id: 'jab', name: 'Jab', anim: 'jab', aerial: false, damage: 3, kbBase: 25, kbGrowth: 25, angle: A.low }),
-  ftilt: move({ id: 'ftilt', name: 'Calcio avanti', anim: 'heavyKick', aerial: false, damage: 11, kbBase: 55, kbGrowth: 115, angle: A.mid }),
-  utilt: move({ id: 'utilt', name: 'Montante', anim: 'upper', aerial: false, damage: 8, kbBase: 50, kbGrowth: 100, angle: A.up }),
-  dtilt: move({ id: 'dtilt', name: 'Calcio basso', anim: 'lowKick', aerial: false, damage: 6, kbBase: 40, kbGrowth: 55, angle: A.low }),
-  nair: move({ id: 'nair', name: 'Pugno aereo', anim: 'midPunch', aerial: true, damage: 8, kbBase: 45, kbGrowth: 80, angle: A.diag }),
-  fair: move({ id: 'fair', name: 'Calcio aereo avanti', anim: 'heavyKick', aerial: true, damage: 12, kbBase: 50, kbGrowth: 115, angle: A.mid }),
-  bair: move({ id: 'bair', name: 'Calcio aereo indietro', anim: 'backKick', aerial: true, damage: 13, kbBase: 55, kbGrowth: 120, angle: A.back }),
-  uair: move({ id: 'uair', name: 'Montante aereo', anim: 'upper', aerial: true, damage: 9, kbBase: 45, kbGrowth: 100, angle: A.up }),
-  dair: move({ id: 'dair', name: 'Pestone (schiaccia giù)', anim: 'stomp', aerial: true, damage: 13, kbBase: 40, kbGrowth: 95, angle: A.spike }),
-  upSpecial: move({ id: 'upSpecial', name: 'Speciale su (recupero)', anim: 'upper', aerial: true, damage: 6, kbBase: 50, kbGrowth: 60, angle: A.up }),
-};
-
-export const MOVE_LIST: MoveData[] = Object.values(MOVES);
 
 /** Durata totale: startup-1 frame di preparazione + active + recovery. */
 export function totalFrames(m: MoveData): number {
@@ -78,7 +89,15 @@ export function phaseAt(m: MoveData, t: number): MovePhase {
   return 'recovery';
 }
 
-/** Knockback (mm/frame) di un colpo su un bersaglio che, dopo il colpo, ha `percent`%. */
-export function knockback(m: MoveData, percent: number): number {
-  return m.kbBase + Math.trunc((percent * m.kbGrowth) / 100);
+/** Danno con la carica degli attacchi smash (0..60 frame di carica = +0..40%). */
+export function chargedDamage(damage: number, charge: number): number {
+  return Math.trunc((damage * (150 + charge)) / 150);
+}
+
+/**
+ * Knockback (mm/frame) su un bersaglio che, dopo il colpo, ha `percent`%.
+ * Più pesante il bersaglio, meno vola (peso 100 = medio).
+ */
+export function knockback(kbBase: number, kbGrowth: number, percent: number, weight = 100): number {
+  return Math.trunc(((kbBase + Math.trunc((percent * kbGrowth) / 100)) * 100) / weight);
 }

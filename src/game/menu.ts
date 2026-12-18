@@ -56,8 +56,12 @@ export class Menu {
        <ul class="rules">
          <li><b>Più colpi prendi, più voli lontano.</b> La percentuale sale a ogni colpo.</li>
          <li><b>Esci dallo schermo e perdi una vita.</b> Ne hai 3: vince chi resta.</li>
-         <li><b>A</b> attacca: da fermo, avanti, su, giù, e in aria. <b>B</b> + su: speciale per risalire.</li>
-         <li><b>Salto</b> due volte (doppio salto). <b>Scudo</b>: para; con una direzione fai la capriola.</li>
+         <li><b>A</b> attacca: da fermo (premi più volte per la combo), avanti, su, giù, in corsa e in aria.</li>
+         <li><b>Tieni premuto A</b> con una direzione: carichi un attacco smash, il più forte.</li>
+         <li><b>B</b> speciale: da fermo, avanti, giù, e <b>su per risalire</b>. Ogni lottatore ha le sue.</li>
+         <li><b>Scudo + A</b>: presa. Poi una direzione per lanciare, A per colpire chi tieni.</li>
+         <li><b>Salto</b> in aria (Fang ne ha due). <b>Scudo</b>: para; con una direzione fai la capriola.</li>
+         <li>Vicino al bordo ti <b>aggrappi</b>: su per risalire, salto per saltare, giù per lasciarti cadere.</li>
        </ul>
        <p class="keys">Tastiera P1: WASD muovi · J attacco · K speciale · Spazio salto · L scudo<br>
        P2: frecce · Num1 attacco · Num2 speciale · Num0 salto · Num3 scudo · oppure gamepad</p>
@@ -98,7 +102,9 @@ export class Menu {
           ROSTER.map((c) => [
             `pick_${c.id}`,
             () => {
-              const other = ROSTER.find((r) => r.id !== c.id) ?? c;
+              // Avversario a caso tra gli altri lottatori.
+              const others = ROSTER.filter((r) => r.id !== c.id);
+              const other = others[Math.floor(Math.random() * others.length)] ?? c;
               this.setup = { ...this.setup, p1: c, p2: other };
               this.hide();
               this.onStart(this.setup);
